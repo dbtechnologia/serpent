@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Serpent IPTV</title>
+<meta name="description" content="Serpent — IPTV livre, automático e sempre atualizado.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0b09'/%3E%3Cpath d='M15 49C5 40 7 22 21 15s31 0 33 15-10 24-22 24c-10 0-16-8-14-16s10-12 16-10 8 8 4 12c-3 3-8 0-7-6s7-12 13-14' fill='none' stroke='%23e3b341' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: confiante, noturno, livre — um painel de transmissão que se mantém sozinho.
+IDEA: a pele da cascavel — escamas douradas sobre fundo escuro; cada canal é uma escama.
+PICTURE: a grade de canais ao vivo com miniaturas reais é a imagem; a prévia é o palco.
+COLOUR and TYPE: preto quente, amarelo Gadsden (#e3b341), vinho de acento; Fraunces + Manrope.
+LAYOUT: categorias à esquerda, grade ao centro, prévia à direita; empilha abaixo de 900px.
+*/
+:root{color-scheme:dark;--bg:#0d0b09;--bg2:#14110d;--panel:#1a1611;--line:#2c251c;--ink:#f3ead8;--mut:#a89c86;--gold:#e3b341;--gold2:#a87b22;--wine:#8e1b2e;--ok:#5fbf6e;--warn:#e0a03a;--bad:#d4513f;--r:14px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0;line-height:1.08;text-wrap:balance}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100dvh}
+header{display:flex;align-items:center;gap:16px;padding:12px max(2vw,14px);border-bottom:1px solid var(--line);background:linear-gradient(180deg,#17130e,var(--bg));flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);margin-right:auto}
+.brand svg{width:44px;height:44px;flex:none}
+.brand b{font:800 26px/1 Fraunces,serif;letter-spacing:.01em}
+.brand small{display:block;color:var(--mut);font-size:12px;font-weight:600}
+.search{position:relative;flex:1 1 280px;max-width:460px}
+.search input{width:100%;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--panel);padding:0 16px 0 42px;font-size:16px}
+.search svg{position:absolute;left:14px;top:12px;width:20px;height:20px;stroke:var(--mut)}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,.btn{height:44px;border-radius:999px;border:1px solid var(--line);background:var(--panel);padding:0 14px;font-size:14px}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.btn:hover{border-color:var(--gold2)}
+.btn.on{background:#2a2112;border-color:var(--gold);color:var(--gold)}
+.btn svg{width:18px;height:18px}
+.status{display:flex;align-items:center;gap:14px;padding:8px max(2vw,14px);border-bottom:1px solid var(--line);font-size:13px;color:var(--mut);flex-wrap:wrap;background:var(--bg2)}
+.status b{color:var(--ink);font-variant-numeric:tabular-nums}
+.status .pulse{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 0 rgba(227,179,65,.6);animation:pl 1.6s infinite}
+.status .pulse.idle{background:var(--ok);animation:none}
+.meter{flex:1 1 140px;max-width:260px;height:6px;border-radius:9px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--wine),var(--gold));transition:width .4s}
+@keyframes pl{70%{box-shadow:0 0 0 8px rgba(227,179,65,0)}100%{box-shadow:0 0 0 0 rgba(227,179,65,0)}}
+
+.main{display:grid;grid-template-columns:290px minmax(0,1fr) 400px;min-height:0}
+/* ---------- categories ---------- */
+nav.cats{border-right:1px solid var(--line);overflow-y:auto;padding:12px 10px 40px;background:var(--bg2)}
+.cat{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 10px;align-items:center;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:12px;padding:9px 10px;margin-bottom:2px}
+.cat:hover{background:var(--panel)}
+.cat[aria-current=true]{background:#231b10;border-color:#4a3a1c}
+.ico{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:#211b13;border:1px solid var(--line)}
+.ico svg{width:22px;height:22px;fill:none;stroke:var(--gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.cat[aria-current=true] .ico{background:var(--gold);border-color:var(--gold)}
+.cat[aria-current=true] .ico svg{stroke:#1a1306}
+.cat .t{font-weight:700;font-size:14px;line-height:1.2}
+.cat .d{grid-column:2/4;color:var(--mut);font-size:12.5px;line-height:1.35}
+.cat .n{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+
+/* ---------- grid ---------- */
+.list{overflow-y:auto;padding:18px max(1.6vw,14px) 60px}
+.chead{display:flex;gap:16px;align-items:center;margin-bottom:16px}
+.chead .ico{width:58px;height:58px;border-radius:16px;flex:none}
+.chead .ico svg{width:30px;height:30px}
+.chead h1{font-size:clamp(26px,3vw,38px)}
+.chead p{margin:4px 0 0;color:var(--mut);max-width:62ch}
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:12px}
+.card{position:relative;display:block;width:100%;padding:0;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;transition:transform .15s,border-color .15s}
+.card:hover{border-color:var(--gold2);transform:translateY(-2px)}
+.card[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.th{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:radial-gradient(120% 90% at 30% 20%,#2a2116,#120f0b);background-size:cover;background-position:center}
+.th img{max-width:64%;max-height:62%;object-fit:contain;filter:drop-shadow(0 2px 6px #000a)}
+.th .ini{font:800 26px Fraunces,serif;color:var(--gold2)}
+.th.live img{position:absolute;right:6px;bottom:6px;max-width:30%;max-height:30%;background:#0009;border-radius:6px;padding:3px}
+.th.live .ini{display:none}
+.tag{position:absolute;left:6px;top:6px;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#000b;color:var(--mut)}
+.card[data-st=ok] .tag{color:#d8f5dc}
+.card[data-st=ok] .tag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:5px;vertical-align:1px}
+.card[data-st=pending] .tag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warn);margin-right:5px;vertical-align:1px}
+.meta{display:block;padding:9px 11px 11px}
+.nm{display:block;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fav{position:absolute;right:7px;top:6px;color:var(--gold);font-size:14px}
+.empty{padding:50px 10px;color:var(--mut);text-align:center}
+.more{height:40px}
+
+/* ---------- preview ---------- */
+aside.pv{border-left:1px solid var(--line);overflow-y:auto;padding:18px;background:var(--bg2)}
+.stage{position:relative;aspect-ratio:16/9;border-radius:var(--r);overflow:hidden;background:#000;border:1px solid var(--line)}
+.stage video{width:100%;height:100%;object-fit:contain;background:#000}
+.stage .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mut);font-size:14px;background:#000c}
+.stage .msg[hidden]{display:none}
+.stage .badge{position:absolute;left:10px;top:10px;font-size:11px;font-weight:700;background:var(--wine);color:#fff;padding:3px 8px;border-radius:999px}
+.pv h2{font-size:28px;margin:16px 0 4px}
+.pv .pm{color:var(--mut);margin:0 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:0;list-style:none}
+.chips li{font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--mut)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.go{flex:1 1 100%;height:52px;border:0;border-radius:999px;background:var(--gold);color:#1a1306;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px}
+.go:hover{background:#f0c357}
+.go svg{width:20px;height:20px;fill:#1a1306}
+.acts .btn{flex:1}
+.pvempty{text-align:center;color:var(--mut);padding:30px 6px}
+.pvempty svg{width:150px;height:150px;margin:0 auto 10px;display:block}
+.pvempty h2{color:var(--ink);font-size:26px;margin-bottom:8px}
+.kb{margin-top:22px;font-size:12.5px;color:var(--mut);border-top:1px solid var(--line);padding-top:14px}
+.kb kbd{font:600 11px Manrope;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
+.pvclose{display:none}
+
+/* ---------- player ---------- */
+.player{position:fixed;inset:0;z-index:50;background:#000;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.player[hidden]{display:none}
+.pbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(#000,#0000);flex-wrap:wrap}
+.pbar h2{font-size:22px;margin-right:auto}
+.pbar small{color:var(--mut);display:block;font:13px Manrope}
+.player video{width:100%;height:100%;background:#000}
+.player .msg{position:absolute;inset:auto 0 40% 0;text-align:center;color:var(--ink)}
+
+/* ---------- boot ---------- */
+.boot{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(80% 70% at 50% 35%,#20180d,var(--bg));padding:20px;transition:opacity .5s}
+.boot.done{opacity:0;pointer-events:none}
+.bootin{width:min(440px,100%);text-align:center}
+.bootin svg.logo{width:150px;height:150px}
+.bootin h1{font-size:48px;margin:6px 0 2px}
+.bootin p{color:var(--mut);margin:0 0 22px}
+.steps{list-style:none;padding:0;margin:0;text-align:left;display:grid;gap:8px}
+.steps li{display:flex;gap:10px;align-items:center;padding:9px 14px;border:1px solid var(--line);border-radius:12px;background:#15110cdd;color:var(--mut);font-size:14px}
+.steps li::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid var(--line);flex:none}
+.steps li.run{color:var(--ink)}.steps li.run::before{border-color:var(--gold);border-top-color:transparent;animation:spin .8s linear infinite}
+.steps li.ok{color:var(--ink)}.steps li.ok::before{background:var(--ok);border-color:var(--ok)}
+.steps li.err::before{background:var(--bad);border-color:var(--bad)}
+.steps li span{margin-left:auto;font-variant-numeric:tabular-nums;font-size:12.5px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rattle{transform-origin:14px 51px;animation:rt .18s ease-in-out infinite alternate}
+@keyframes rt{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+
+@media (max-width:1180px){.main{grid-template-columns:250px minmax(0,1fr) 340px}.cat .d{display:none}}
+@media (max-width:900px){
+ body{overflow:auto}
+ .app{height:auto;min-height:100dvh}
+ .main{grid-template-columns:minmax(0,1fr)}
+ nav.cats{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:10px;border-right:0;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;scroll-snap-type:x proximity}
+ .cat{flex:none;width:auto;grid-template-columns:32px auto;padding:6px 12px 6px 6px;scroll-snap-align:start}
+ .cat .ico{width:32px;height:32px}.cat .ico svg{width:18px;height:18px}
+ .cat .d,.cat .n{display:none}
+ .list{overflow:visible}
+ aside.pv{position:fixed;left:0;right:0;bottom:0;z-index:20;max-height:82dvh;border:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -20px 40px #000a;transform:translateY(105%);transition:transform .25s}
+ aside.pv.open{transform:none}
+ .pvclose{display:inline-flex;position:absolute;right:12px;top:10px;z-index:3}
+ .pv .pvempty,.kb{display:none}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+}
+@media (max-width:600px){.status .meter{display:none}header{gap:10px}.ctl{width:100%}.ctl select{flex:1 1 100%}.ctl .btn{flex:1;justify-content:center}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <linearGradient id="gS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4cf68"/><stop offset=".55" stop-color="#e3b341"/><stop offset="1" stop-color="#9a6d1b"/></linearGradient>
+  <symbol id="serpent" viewBox="0 0 64 64">
+   <!-- corpo enrolado -->
+   <path d="M15 50C5 41 7 22 21 15s31 0 33 15-10 24-22 24c-10 0-16-8-14-16s10-12 16-10 8 8 4 12" fill="none" stroke="#3a2a0e" stroke-width="8.4" stroke-linecap="round"/>
+   <path d="M15 50C5 41 7 22 21 15s31 0 33 15-10 24-22 24c-10 0-16-8-14-16s10-12 16-10 8 8 4 12" fill="none" stroke="url(#gS)" stroke-width="6.4" stroke-linecap="round"/>
+   <path d="M15 50C5 41 7 22 21 15s31 0 33 15-10 24-22 24c-10 0-16-8-14-16s10-12 16-10 8 8 4 12" fill="none" stroke="#5a3f10" stroke-width="2.2" stroke-dasharray="2.2 3.4" stroke-linecap="round" opacity=".75"/>
+   <!-- cauda com guizo -->
+   <g class="rattle">
+    <ellipse cx="11.6" cy="53.6" rx="3.6" ry="2.6" fill="#d9a83c" stroke="#3a2a0e" stroke-width="1" transform="rotate(-42 11.6 53.6)"/>
+    <ellipse cx="8.7" cy="56.8" rx="3.1" ry="2.2" fill="#c0912f" stroke="#3a2a0e" stroke-width="1" transform="rotate(-42 8.7 56.8)"/>
+    <ellipse cx="6.3" cy="59.5" rx="2.5" ry="1.8" fill="#a37623" stroke="#3a2a0e" stroke-width="1" transform="rotate(-42 6.3 59.5)"/>
+   </g>
+   <!-- pescoço erguido -->
+   <path d="M38 40c-3 3-8 0-7-6s5-11 11-13" fill="none" stroke="#3a2a0e" stroke-width="7.6" stroke-linecap="round"/>
+   <path d="M38 40c-3 3-8 0-7-6s5-11 11-13" fill="none" stroke="url(#gS)" stroke-width="5.6" stroke-linecap="round"/>
+   <!-- cabeça -->
+   <path d="M40 18.5c3-3.2 9-4 13.2-1.6 1.8 1 1.9 3.2.2 4.3-3.8 2.4-9.8 2.6-13.2.4-1-.8-1-2.2-.2-3.1z" fill="url(#gS)" stroke="#3a2a0e" stroke-width="1.2"/>
+   <circle cx="47.6" cy="18.2" r="1.15" fill="#170f03"/>
+   <path d="M54 19.4l4.6.2m-.1 0l2.2-1.6m-2.2 1.6l2.1 1.8" stroke="#8e1b2e" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+  </symbol>
+ </defs>
+</svg>
+
+<div class="boot" id="boot" role="status" aria-live="polite">
+ <div class="bootin">
+  <svg class="logo" aria-hidden="true"><use href="#serpent"/></svg>
+  <h1>Serpent</h1>
+  <p>Buscando e testando canais abertos do mundo todo</p>
+  <ol class="steps" id="steps">
+   <li data-k="fetch">Buscando fontes públicas<span></span></li>
+   <li data-k="clean">Rejeitando duplicados e inválidos<span></span></li>
+   <li data-k="org">Organizando categorias<span></span></li>
+   <li data-k="test">Testando sinais ao vivo<span></span></li>
+  </ol>
+ </div>
+</div>
+
+<div class="app">
+ <header>
+  <a class="brand" href="#" aria-label="Serpent — início">
+   <svg aria-hidden="true"><use href="#serpent"/></svg>
+   <span><b>Serpent</b><small>IPTV livre e automático</small></span>
+  </a>
+  <label class="search"><span class="sr">Buscar canal</span>
+   <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+   <input id="q" type="search" placeholder="Buscar canal, rede ou país…" autocomplete="off">
+  </label>
+  <div class="ctl">
+   <label class="sr" for="country">País</label>
+   <select id="country"><option value="">Todos os países</option></select>
+   <button class="btn" id="onlyOk" aria-pressed="false" title="Mostrar apenas canais já testados e funcionando">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Verificados</button>
+   <button class="btn on" id="liveThumbs" aria-pressed="true" title="Capturar quadros ao vivo como miniatura">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Miniaturas</button>
+   <button class="btn" id="export" title="Baixar a playlist verificada em formato M3U">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>M3U</button>
+  </div>
+ </header>
+ <div class="status" aria-live="off">
+  <span class="pulse" id="pulse"></span>
+  <span id="stTxt">Iniciando…</span>
+  <span class="meter" aria-hidden="true"><i id="meter"></i></span>
+  <span id="stNums"></span>
+ </div>
+ <div class="main">
+  <nav class="cats" id="cats" aria-label="Categorias"></nav>
+  <section class="list" id="list" aria-labelledby="catTitle">
+   <div class="chead" id="chead"></div>
+   <ul class="grid" id="grid" aria-label="Canais"></ul>
+   <div class="more" id="more"></div>
+  </section>
+  <aside class="pv" id="pv" aria-label="Pré-visualização">
+   <div class="pvempty" id="pvEmpty">
+    <svg aria-hidden="true"><use href="#serpent"/></svg>
+    <h2>Escolha um canal</h2>
+    <p>Selecione um canal na lista para ver a prévia ao vivo, sem som. Confirme em <b>Assistir</b> para abrir em tela cheia.</p>
+   </div>
+   <div id="pvBody" hidden>
+    <button class="btn pvclose" id="pvClose" aria-label="Fechar prévia">✕</button>
+    <div class="stage"><video id="pvVideo" muted playsinline aria-label="Prévia do canal"></video><span class="badge">PRÉVIA · SEM SOM</span><div class="msg" id="pvMsg" hidden></div></div>
+    <h2 id="pvName"></h2>
+    <p class="pm" id="pvMeta"></p>
+    <ul class="chips" id="pvChips"></ul>
+    <div class="acts">
+     <button class="go" id="watch"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>Assistir</button>
+     <button class="btn" id="favB" aria-pressed="false">☆ Favoritar</button>
+     <button class="btn" id="altB">Outro sinal</button>
+    </div>
+   </div>
+   <div class="kb"><b>Atalhos:</b> <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> navegar · <kbd>Enter</kbd> prévia / assistir · <kbd>/</kbd> buscar · <kbd>F</kbd> favoritar · <kbd>Esc</kbd> fechar</div>
+  </aside>
+ </div>
+</div>
+
+<div class="player" id="player" hidden role="dialog" aria-modal="true" aria-labelledby="plName">
+ <div class="pbar">
+  <h2 id="plName"></h2>
+  <button class="btn" id="plPrev" aria-label="Canal anterior">▲ Anterior</button>
+  <button class="btn" id="plNext" aria-label="Próximo canal">▼ Próximo</button>
+  <button class="btn" id="plFs">Tela cheia</button>
+  <button class="btn" id="plClose" aria-label="Fechar player">✕ Fechar</button>
+ </div>
+ <video id="plVideo" controls playsinline></video>
+ <div class="msg" id="plMsg" hidden></div>
+</div>
+<div class="sr" id="announce" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
+<script>
+{
+/* ================= Configuração ================= */
+const API = 'https://iptv-org.github.io/api/';
+const M3U_FALLBACK = 'https://iptv-org.github.io/iptv/index.m3u';
+const SYNC_EVERY = 6 * 3600e3;      // nova busca completa
+const RECHECK_EVERY = 30 * 60e3;    // reavaliação de sinais vencidos
+const TTL_OK = 12 * 3600e3, TTL_FAIL = 4 * 3600e3;
+const TIMEOUT = 7000, CONC = 14, THUMB_CONC = 2, PAGE = 96;
+const HTTPS = location.protocol === 'https:';
+const ADULT = /\b(xxx|porn|adult|sex|erotic|18\+|playboy|hustler|brazzers)\b/i;
+
+/* ================= Categorias ================= */
+const CATS = {
+ all:['Todos os canais','Tudo o que está no ar agora, de todos os países.','M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
+ fav:['Favoritos','Seus canais marcados, guardados neste navegador.','M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'],
+ general:['Generalistas','Grade variada: jornalismo, novelas, esporte e variedades.','M3 7h18v12H3zM8 3l4 4 4-4'],
+ news:['Notícias','Jornalismo 24 horas, local e internacional.','M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4'],
+ sports:['Esportes','Futebol, lutas, automobilismo e competições ao vivo.','M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7l4 3-1.5 4.5h-5L8 10zM12 3v4M16 10l4.5-1.5M14.5 14.5l2.5 4M9.5 14.5l-2.5 4M8 10L3.5 8.5'],
+ movies:['Filmes','Cinema nacional e estrangeiro, clássicos e lançamentos.','M3 10h18v10H3zM3 10l2-5 16-1 .5 3M8 5l2 4.5M13 4.6l2 4.6'],
+ series:['Séries','Episódios e maratonas de séries de TV.','M3 8h14v11H3zM7 5h14v11M9 11l4 2-4 2z'],
+ entertainment:['Entretenimento','Programas de auditório, talk shows e variedades.','M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 6v12'],
+ music:['Música','Clipes, shows e rádios com imagem.','M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0'],
+ kids:['Infantil','Programação pensada para crianças.','M12 3a5 5 0 0 1 5 5c0 4-3 7-5 7s-5-3-5-7a5 5 0 0 1 5-5M12 15l-1 2h2zM12 17c0 2 2 2 1 4'],
+ animation:['Animação','Desenhos e produções em 2D e 3D.','M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6'],
+ family:['Família','Conteúdo para assistir com todas as idades.','M8 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6M16 12a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5M2 20c0-4 3-6 6-6s6 2 6 6M13 20c0-3 1.5-5 4-5s4 2 4 5'],
+ documentary:['Documentários','Histórias reais, natureza e investigação.','M3 7h12v10H3zM15 10l6-3v10l-6-3'],
+ education:['Educação','Aulas, cursos e conteúdo didático.','M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6'],
+ science:['Ciência','Tecnologia, espaço e descobertas.','M12 12h.01M12 3c2.5 0 3.5 4 3.5 9s-1 9-3.5 9-3.5-4-3.5-9 1-9 3.5-9M4.2 7.5c1.2-2.2 5.2-1 9.5 1.5s7.3 5.3 6.1 7.5-5.2 1-9.5-1.5-7.3-5.3-6.1-7.5'],
+ culture:['Cultura','Artes, história e patrimônio.','M3 9l9-5 9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 20h18'],
+ classic:['Clássicos','Programação de décadas passadas.','M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8v4l3 2'],
+ comedy:['Comédia','Humor, stand-up e sitcoms.','M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8 14c2 2.5 6 2.5 8 0M9 9.5h.01M15 9.5h.01'],
+ business:['Negócios','Mercado, economia e finanças.','M3 20h18M6 16v-4M11 16V8M16 16v-6M20 5l-5 4-4-2-6 4'],
+ legislative:['Legislativo','Parlamentos, câmaras e sessões públicas.','M4 21h16M6 18v-7M10 18v-7M14 18v-7M18 18v-7M3 11h18M5 11a7 7 0 0 1 14 0M12 4V2'],
+ public:['Públicos','Emissoras estatais e de serviço público.','M12 12v9M8 21h8M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13'],
+ religious:['Religiosos','Programação de fé, cultos e liturgias.','M12 3c2 2.5 2 4.5 0 6-2-1.5-2-3.5 0-6M9 11h6v10H9zM6 21h12'],
+ lifestyle:['Estilo de vida','Casa, moda, saúde e bem-estar.','M12 20s-7-4.5-9-9a4.5 4.5 0 0 1 9-3 4.5 4.5 0 0 1 9 3c-2 4.5-9 9-9 9'],
+ cooking:['Culinária','Receitas, chefs e gastronomia.','M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM2 10h2M20 10h2M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2'],
+ travel:['Viagem','Destinos, turismo e culturas pelo mundo.','M21 4L3 11l7 3 3 7zM10 14L21 4'],
+ outdoor:['Ar livre','Pesca, caça, natureza e aventura.','M2 20l7-12 4 6 3-4 6 10zM16 6a2 2 0 1 0 0-.01'],
+ auto:['Automóveis','Carros, motos e o universo automotivo.','M4 16v-3l2-5h12l2 5v3M4 16h16M7 16v2M17 16v2M7.5 12.5h.01M16.5 12.5h.01'],
+ weather:['Clima','Previsão do tempo e alertas meteorológicos.','M7 18h10a4 4 0 0 0 0-8 5 5 0 0 0-9.6 1.5A3.3 3.3 0 0 0 7 18M7 3v2M2.5 7.5l1.5 1M3 3l1.5 1.5'],
+ shop:['Compras','Canais de vendas e ofertas.','M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2'],
+ woman:['Feminino','Programação voltada ao público feminino.','M12 14a5 5 0 1 0 0-10a5 5 0 0 0 0 10M12 14v7M9 18h6'],
+ relax:['Relaxamento','Paisagens, ambiente e trilhas tranquilas.','M3 15c3-3 6 3 9 0s6 3 9 0M3 19c3-3 6 3 9 0s6 3 9 0M17 4a4 4 0 1 0 3 6a5 5 0 0 1-3-6'],
+ interactive:['Interativos','Participação do público e jogos ao vivo.','M6 9h12a4 4 0 0 1 4 4v1a3 3 0 0 1-5 2l-2-2H9l-2 2a3 3 0 0 1-5-2v-1a4 4 0 0 1 4-4zM8 11v4M6 13h4M16 12h.01M18 14h.01'],
+ misc:['Diversos','Canais ainda sem classificação na base pública.','M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z']
+};
+const ico = id => `<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${CATS[id][2]}"/></svg></span>`;
+
+/* ================= Utilidades ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+ get(k, d){ try{ const v = localStorage.getItem('serpent.'+k); return v ? JSON.parse(v) : d }catch{ return d } },
+ set(k, v){ try{ localStorage.setItem('serpent.'+k, JSON.stringify(v)) }catch{} }
+};
+const fmt = n => n.toLocaleString('pt-BR');
+const hhmm = t => new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const normUrl = u => u.trim().replace(/^https?:\/\//i,'').replace(/\/+$/,'').toLowerCase();
+const normName = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\[[^\]]*\]|\([^)]*\)/g,'').replace(/\b(hd|fhd|uhd|sd|4k|1080p|720p|480p|tv)\b/g,'').replace(/[^a-z0-9]+/g,'');
+let regionNames; try{ regionNames = new Intl.DisplayNames(['pt-BR'],{type:'region'}) }catch{}
+const flagOf = cc => /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map(c=>127397+c.charCodeAt(0))) : '🌐';
+const countryName = cc => { if(!cc || cc==='INT') return 'Internacional'; const c = cc==='UK'?'GB':cc; try{ return regionNames?.of(c) || cc }catch{ return cc } };
+const say = t => { $('#announce').textContent = t };
+function step(k, st, txt){ const li = document.querySelector(`#steps li[data-k=${k}]`); if(!li) return; li.className = st; if(txt!=null) li.querySelector('span').textContent = txt; }
+
+/* ================= Estado ================= */
+let channels = [], byId = new Map(), stats = {}, lastSync = 0;
+let health = store.get('health', {});            // url -> [ok, ts, latência]
+let favs = new Set(store.get('favs', []));
+const S = { cat: store.get('cat','all'), q:'', country:'', onlyOk: store.get('onlyOk', false), thumbs: store.get('thumbs', true), sel:null };
+let view = [], shown = 0;
+const visible = new Set();
+
+/* ================= 1. Busca ================= */
+async function getJSON(name){
+ const r = await fetch(API + name + '.json?t=' + Math.floor(Date.now()/36e5), {cache:'no-store'});
+ if(!r.ok) throw new Error(name + ' ' + r.status);
+ return r.json();
+}
+async function fetchSources(){
+ step('fetch','run','');
+ const names = ['channels','streams','logos','blocklist'];
+ let done = 0;
+ try{
+  const [ch, st, lg, bl] = await Promise.all(names.map(n => getJSON(n).then(d => { step('fetch','run', `${++done}/${names.length}`); return d })));
+  step('fetch','ok', fmt(st.length) + ' sinais');
+  return {ch, st, lg, bl};
+ }catch(e){
+  step('fetch','run','usando lista reserva');
+  const txt = await (await fetch(M3U_FALLBACK + '?t=' + Date.now(), {cache:'no-store'})).text();
+  const st = parseM3U(txt);
+  step('fetch','ok', fmt(st.length) + ' sinais (reserva)');
+  return {ch:[], st, lg:[], bl:[], m3u:true};
+ }
+}
+function parseM3U(txt){
+ const out = []; const lines = txt.split(/\r?\n/); let cur = null;
+ const catByName = {}; for(const id in CATS) catByName[id] = id; catByName.movie = 'movies';
+ for(const l of lines){
+  if(l.startsWith('#EXTINF')){
+   const a = k => (l.match(new RegExp(k + '="([^"]*)"')) || [])[1] || '';
+   const groups = a('group-title').toLowerCase().split(';').map(g => catByName[g.trim()]).filter(Boolean);
+   cur = { channel:null, title: l.slice(l.lastIndexOf(',')+1).trim(), tvg:a('tvg-id'), logo:a('tvg-logo'), cats:groups, quality:(l.match(/\((\d{3,4}p)\)/)||[])[1], labels:[] };
+   if(/geo-blocked/i.test(l)) cur.labels.push('Geo-blocked');
+   if(/not 24\/7/i.test(l)) cur.labels.push('Not 24/7');
+  }else if(cur && l && !l.startsWith('#')){ cur.url = l.trim(); out.push(cur); cur = null }
+ }
+ return out;
+}
+
+/* ================= 2. Limpeza, deduplicação e organização ================= */
+function build(src){
+ step('clean','run','');
+ const rej = {dup:0, closed:0, blocked:0, adult:0, insecure:0, headers:0, format:0};
+ const meta = new Map(src.ch.map(c => [c.id, c]));
+ const blocked = new Set(src.bl.map(b => b.channel));
+ const logos = new Map();
+ for(const l of src.lg){ if(!/^https:/.test(l.url||'')) continue; const p = logos.get(l.channel); if(!p || (p.feed && !l.feed)) logos.set(l.channel, l) }
+ const nameIdx = new Map();
+ for(const c of src.ch) if(!c.closed && !c.replaced_by) nameIdx.set(normName(c.name), c.id);
+ const seen = new Set(), map = new Map();
+ for(const s of src.st){
+  const url = (s.url||'').trim(); if(!url) continue;
+  const key = normUrl(url);
+  if(seen.has(key)){ rej.dup++; continue } seen.add(key);
+  if(s.user_agent || s.referrer){ rej.headers++; continue }
+  if(HTTPS && !/^https:/i.test(url)){ rej.insecure++; continue }
+  if(/\.mpd(\?|$)/i.test(url) || !/^https?:/i.test(url)){ rej.format++; continue }
+  let id = s.channel || (s.tvg && meta.has(s.tvg) ? s.tvg : null);
+  if(!id){ const n = normName(s.title); id = nameIdx.get(n) || ('x:' + n) }
+  const m = meta.get(id);
+  if(m){
+   if(blocked.has(id)){ rej.blocked++; continue }
+   if(m.is_nsfw || (m.categories||[]).includes('xxx')){ rej.adult++; continue }
+   if(m.closed || m.replaced_by){ rej.closed++; continue }
+  }else if(ADULT.test(s.title||'')){ rej.adult++; continue }
+  let ch = map.get(id);
+  if(!ch){
+   const cats = (m ? m.categories : s.cats || []).filter(c => CATS[c]);
+   ch = { id, name: m ? m.name : (s.title||'').replace(/\s*\[[^\]]*\]|\s*\(\d{3,4}p\)/g,'').trim() || 'Sem nome',
+    alt: m ? (m.alt_names||[]).join(' ') : '', network: m?.network || '', country: m ? m.country : 'INT',
+    cats: cats.length ? cats : ['misc'], logo: logos.get(id)?.url || (/^https:/.test(s.logo||'') ? s.logo : ''),
+    site: m?.website || '', streams: [], si: 0, status: 'pending', lat: 0 };
+   map.set(id, ch);
+  }else if(ch.streams.some(x => normUrl(x.url) === key)){ rej.dup++; continue }
+  ch.streams.push({ url, q: parseInt(s.quality) || 0, labels: s.labels || [] });
+ }
+ step('clean','ok', fmt(Object.values(rej).reduce((a,b)=>a+b,0)) + ' rejeitados');
+ step('org','run','');
+ const now = Date.now();
+ const list = [...map.values()];
+ for(const ch of list){
+  const pen = x => (x.labels.includes('Geo-blocked') ? 2000 : 0) + (x.labels.includes('Not 24/7') ? 1000 : 0);
+  ch.streams.sort((a,b) => pen(a) - pen(b) || b.q - a.q);
+  ch.streams = ch.streams.slice(0, 5);
+  ch.search = normName(ch.name + ' ' + ch.alt + ' ' + ch.network) + ' ' + ch.name.toLowerCase();
+  applyCache(ch, now);
+ }
+ list.sort((a,b) => (b.logo?1:0) - (a.logo?1:0) || a.name.localeCompare(b.name, 'pt'));
+ stats = { rej, raw: src.st.length };
+ step('org','ok', Object.keys(CATS).length - 2 + ' categorias');
+ return list;
+}
+// Usa o histórico de testes: o sistema "aprende" quais sinais funcionam
+function applyCache(ch, now){
+ let allFail = true;
+ for(let i = 0; i < ch.streams.length; i++){
+  const h = health[ch.streams[i].url];
+  if(!h){ allFail = false; continue }
+  const fresh = now - h[1] < (h[0] ? TTL_OK : TTL_FAIL);
+  if(!fresh){ allFail = false; continue }
+  if(h[0]){ ch.si = i; ch.status = 'ok'; ch.lat = h[2] || 0; return }
+ }
+ ch.status = allFail && ch.streams.length ? 'fail' : 'pending';
+}
+
+/* ================= 3. Teste de sinais ================= */
+async function readHead(url, ms){
+ const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+ try{
+  const r = await fetch(url, {signal: ctl.signal, cache:'no-store', credentials:'omit'});
+  if(!r.ok) return null;
+  let txt = '';
+  if(r.body && r.body.getReader){
+   const rd = r.body.getReader(), dec = new TextDecoder();
+   while(txt.length < 4096){ const {done, value} = await rd.read(); if(done) break; txt += dec.decode(value, {stream:true}) }
+   rd.cancel().catch(()=>{});
+  }else txt = (await r.text()).slice(0, 4096);
+  return { txt, base: r.url || url };
+ }catch{ return null }finally{ clearTimeout(t) }
+}
+async function probe(url){
+ const t0 = performance.now();
+ const a = await readHead(url, TIMEOUT);
+ if(!a || !a.txt.trimStart().startsWith('#EXTM3U')) return [0, Date.now()];
+ if(a.txt.includes('#EXT-X-STREAM-INF')){            // lista mestre: valida também a primeira variante
+  const v = a.txt.split(/\r?\n/).find(l => l && !l.startsWith('#'));
+  if(v){
+   let vu; try{ vu = new URL(v.trim(), a.base).href }catch{ return [0, Date.now()] }
+   if(HTTPS && !vu.startsWith('https:')) return [0, Date.now()];
+   const b = await readHead(vu, TIMEOUT);
+   if(!b || !b.txt.includes('#EXTM3U')) return [0, Date.now()];
+  }
+ }else if(!a.txt.includes('#EXTINF') && !a.txt.includes('#EXT-X-TARGETDURATION')) return [0, Date.now()];
+ const lat = Math.round(performance.now() - t0);
+ return [lat > TIMEOUT * 1.4 ? 0 : 1, Date.now(), lat];
+}
+async function checkChannel(ch){
+ const now = Date.now();
+ for(let i = 0; i < ch.streams.length; i++){
+  const u = ch.streams[i].url; let h = health[u];
+  if(!h || now - h[1] > (h[0] ? TTL_OK : TTL_FAIL)){ h = await probe(u); health[u] = h; dirty = true }
+  if(h[0]){ ch.si = i; ch.lat = h[2] || 0; ch.status = 'ok'; return }
+ }
+ ch.status = 'fail';
+}
+let queue = [], qi = 0, prio = [], active = 0, checked = 0, dirty = false;
+function nextJob(){
+ while(prio.length){ const c = prio.pop(); if(c.status === 'pending' && !c.busy) return c }
+ while(qi < queue.length){ const c = queue[qi++]; if(c.status === 'pending' && !c.busy) return c }
+ return null;
+}
+function pump(){
+ while(active < CONC){
+  const ch = nextJob(); if(!ch) break;
+  ch.busy = true; active++;
+  checkChannel(ch).catch(() => { ch.status = 'fail' }).finally(() => { ch.busy = false; active--; checked++; onChecked(ch); pump() });
+ }
+ if(!active && !nextJob()) idle();
+}
+function startChecks(){
+ queue = channels.filter(c => c.status === 'pending'); qi = 0; checked = 0;
+ prio.push(...channels.filter(c => visible.has(c.id) && c.status === 'pending'));
+ pump(); tick();
+}
+function onChecked(ch){
+ const el = cardEl(ch.id);
+ if(el){
+  if(ch.status === 'fail'){ el.parentElement.remove(); if(S.sel === ch.id) failPreview() }
+  else { el.dataset.st = ch.status; el.querySelector('.tag').textContent = tagTxt(ch); if(visible.has(ch.id)) wantThumb(ch) }
+ }
+ scheduleUI();
+}
+function idle(){
+ $('#pulse').classList.add('idle');
+ save();
+ tick();
+}
+// Reavalia periodicamente sinais cujo teste venceu
+function recheck(){
+ const now = Date.now(); let n = 0;
+ for(const ch of channels){
+  const h = health[ch.streams[ch.si]?.url];
+  if(ch.status === 'ok' && h && now - h[1] > TTL_OK){ ch.status = 'pending'; n++ }
+  if(ch.status === 'fail'){ applyCache(ch, now); if(ch.status === 'pending') n++ }
+ }
+ if(n){ $('#pulse').classList.remove('idle'); startChecks(); render() }
+}
+function save(){
+ if(!dirty) return; dirty = false;
+ const now = Date.now(), slim = {};
+ for(const u in health){ const h = health[u]; if(now - h[1] < TTL_OK) slim[u] = h }
+ health = slim; store.set('health', slim);
+}
+
+/* ================= 4. Miniaturas ao vivo ================= */
+const thumbQ = []; let thumbActive = 0;
+function wantThumb(ch){
+ if(!S.thumbs || ch.thumb || ch.thumbTry || ch.status !== 'ok') return;
+ ch.thumbTry = true; thumbQ.push(ch); pumpThumb();
+}
+function pumpThumb(){
+ while(thumbActive < THUMB_CONC && thumbQ.length){
+  const ch = thumbQ.shift();
+  if(!visible.has(ch.id) || !S.thumbs){ ch.thumbTry = false; continue }
+  thumbActive++;
+  grab(ch).finally(() => { thumbActive--; pumpThumb() });
+ }
+}
+function grab(ch){
+ return new Promise(res => {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true;
+  let hls, fin = false;
+  const done = () => { if(fin) return; fin = true; clearTimeout(t); try{ hls && hls.destroy() }catch{} v.removeAttribute('src'); v.load(); res() };
+  const t = setTimeout(done, 14000);
+  v.addEventListener('playing', () => setTimeout(() => {
+   try{
+    const c = document.createElement('canvas'); c.width = 256; c.height = 144;
+    const x = c.getContext('2d'); x.drawImage(v, 0, 0, 256, 144);
+    const px = x.getImageData(0, 0, 256, 144).data; let sum = 0;
+    for(let i = 0; i < px.length; i += 400) sum += px[i] + px[i+1] + px[i+2];
+    if(sum / (px.length / 400) > 24){ ch.thumb = c.toDataURL('image/jpeg', .62); paintThumb(ch) }
+   }catch{}
+   done();
+  }, 1200), {once:true});
+  hls = attachSrc(v, ch.streams[ch.si].url, {thumb:true, onFatal: done});
+  v.play().catch(done);
+ });
+}
+function paintThumb(ch){
+ const el = cardEl(ch.id); if(!el) return;
+ const th = el.querySelector('.th'); th.style.backgroundImage = `url("${ch.thumb}")`; th.classList.add('live');
+}
+
+/* ================= Reprodução ================= */
+function attachSrc(video, url, o = {}){
+ if(window.Hls && Hls.isSupported()){
+  const h = new Hls(o.thumb ? {startLevel:0, maxBufferLength:4, maxMaxBufferLength:6, capLevelToPlayerSize:true}
+                            : {maxBufferLength: o.muted ? 10 : 30, capLevelToPlayerSize: !!o.muted, enableWorker:true});
+  h.on(Hls.Events.ERROR, (e, d) => {
+   if(!d.fatal) return;
+   if(d.type === Hls.ErrorTypes.MEDIA_ERROR && !h._rec){ h._rec = 1; h.recoverMediaError(); return }
+   o.onFatal && o.onFatal();
+  });
+  h.loadSource(url); h.attachMedia(video);
+  return h;
+ }
+ if(video.canPlayType('application/vnd.apple.mpegurl')){
+  video.src = url; video.onerror = () => o.onFatal && o.onFatal(); return null;
+ }
+ o.onFatal && o.onFatal(); return null;
+}
+function detach(video){ if(video._hls){ try{ video._hls.destroy() }catch{} video._hls = null } video.removeAttribute('src'); video.load() }
+function play(video, ch, muted, msgEl, onDead){
+ detach(video); msgEl.hidden = false; msgEl.textContent = 'Sintonizando…';
+ video.muted = muted;
+ const s = ch.streams[ch.si];
+ video.onplaying = () => { msgEl.hidden = true };
+ video._hls = attachSrc(video, s.url, {muted, onFatal: () => streamFailed(video, ch, muted, msgEl, onDead)});
+ video.play().catch(() => { if(!muted){ msgEl.hidden = false; msgEl.textContent = 'Toque no vídeo para iniciar o som' } });
+}
+// Falhou durante a reprodução: marca, tenta o próximo sinal, ou remove o canal
+function streamFailed(video, ch, muted, msgEl, onDead){
+ health[ch.streams[ch.si].url] = [0, Date.now()]; dirty = true;
+ const next = ch.streams.findIndex((s, i) => i > ch.si && !(health[s.url] && !health[s.url][0]));
+ if(next > -1){ ch.si = next; msgEl.textContent = 'Sinal caiu — trocando para outro…'; play(video, ch, muted, msgEl, onDead); return }
+ ch.status = 'fail'; save();
+ detach(video); msgEl.hidden = false; msgEl.textContent = 'Este canal está fora do ar e foi removido da lista.';
+ const el = cardEl(ch.id); if(el) el.parentElement.remove();
+ scheduleUI(); onDead && onDead();
+}
+
+/* ================= Interface ================= */
+const cardEl = id => document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+const tagTxt = ch => ch.status === 'ok' ? (ch.lat ? (ch.lat < 1500 ? 'Ao vivo · rápido' : 'Ao vivo') : 'Ao vivo') : 'Testando';
+const counts = () => {
+ const c = {all:0, fav:0}; for(const id in CATS) c[id] = c[id] || 0;
+ for(const ch of channels){
+  if(ch.status === 'fail' || (S.onlyOk && ch.status !== 'ok') || (S.country && ch.country !== S.country)) continue;
+  c.all++; if(favs.has(ch.id)) c.fav++;
+  for(const k of ch.cats) c[k]++;
+ }
+ return c;
+};
+function renderCats(){
+ const c = counts();
+ $('#cats').innerHTML = Object.keys(CATS).filter(id => id === 'all' || id === 'fav' || c[id]).map(id =>
+  `<button class="cat" data-cat="${id}" aria-current="${S.cat === id}">${ico(id)}<span class="t">${CATS[id][0]}</span><span class="n">${fmt(c[id])}</span><span class="d">${CATS[id][1]}</span></button>`).join('');
+}
+function renderHead(){
+ const [t, d] = CATS[S.cat] || CATS.all;
+ $('#chead').innerHTML = `${ico(S.cat in CATS ? S.cat : 'all')}<div><h1 id="catTitle">${t}</h1><p>${d} <b>${fmt(view.length)}</b> ${view.length === 1 ? 'canal' : 'canais'}${S.q ? ` para “${esc(S.q)}”` : ''}.</p></div>`;
+}
+function filter(){
+ const q = normName(S.q), ql = S.q.toLowerCase().trim();
+ view = channels.filter(ch => ch.status !== 'fail'
+  && (!S.onlyOk || ch.status === 'ok')
+  && (S.cat === 'all' || (S.cat === 'fav' ? favs.has(ch.id) : ch.cats.includes(S.cat)))
+  && (!S.country || ch.country === S.country)
+  && (!ql || ch.search.includes(q) || ch.search.includes(ql) || countryName(ch.country).toLowerCase().includes(ql)));
+ view.sort((a,b) => (a.status === 'ok' ? 0 : 1) - (b.status === 'ok' ? 0 : 1) || (b.logo?1:0) - (a.logo?1:0) || a.name.localeCompare(b.name, 'pt'));
+}
+function card(ch){
+ const ini = esc(ch.name.replace(/[^\p{L}\p{N} ]/gu,'').split(' ').filter(Boolean).slice(0,2).map(w => w[0]).join('').toUpperCase() || '?');
+ const q = ch.streams[ch.si]?.q;
+ return `<li><button class="card" data-id="${esc(ch.id)}" data-st="${ch.status}" aria-pressed="${S.sel === ch.id}" aria-label="${esc(ch.name)}, ${esc(countryName(ch.country))}">
+  <span class="th${ch.thumb ? ' live' : ''}"${ch.thumb ? ` style="background-image:url('${ch.thumb}')"` : ''}>${ch.logo ? `<img src="${esc(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<span class="ini">${ini}</span><span class="tag">${tagTxt(ch)}</span>${favs.has(ch.id) ? '<span class="fav" aria-label="favorito">★</span>' : ''}</span>
+  <span class="meta"><span class="nm">${esc(ch.name)}</span><span class="sub">${flagOf(ch.country === 'UK' ? 'GB' : ch.country)} ${esc(countryName(ch.country))}${q ? ' · ' + q + 'p' : ''}</span></span></button></li>`;
+}
+function render(){
+ filter(); renderCats(); renderHead();
+ visible.clear(); cardIO.disconnect();
+ $('#grid').innerHTML = ''; shown = 0; more();
+ if(!view.length) $('#grid').innerHTML = `<li class="empty">${S.cat === 'fav' ? 'Nenhum favorito ainda. Abra um canal e toque em ☆ Favoritar.' : channels.length ? 'Nenhum canal encontrado com esses filtros.' : 'Carregando canais…'}</li>`;
+ $('#list').scrollTop = 0;
+}
+function more(){
+ if(shown >= view.length) return;
+ const slice = view.slice(shown, shown + PAGE); shown += slice.length;
+ $('#grid').insertAdjacentHTML('beforeend', slice.map(card).join(''));
+ for(const el of [...$('#grid').querySelectorAll('.card:not([data-o])')]){ el.dataset.o = 1; cardIO.observe(el) }
+}
+const cardIO = new IntersectionObserver(es => {
+ for(const e of es){
+  const id = e.target.dataset.id, ch = byId.get(id); if(!ch) continue;
+  if(e.isIntersecting){ visible.add(id); if(ch.status === 'pending') prio.push(ch); wantThumb(ch) }
+  else visible.delete(id);
+ }
+ pump();
+}, {rootMargin: '200px'});
+const moreIO = new IntersectionObserver(es => { if(es[0].isIntersecting) more() }, {rootMargin: '600px'});
+moreIO.observe($('#more'));
+
+let uiTimer = 0;
+function scheduleUI(){ if(uiTimer) return; uiTimer = setTimeout(() => { uiTimer = 0; renderCats(); tick(); }, 1500) }
+function tick(){
+ const ok = channels.filter(c => c.status === 'ok').length, fail = channels.filter(c => c.status === 'fail').length;
+ const pend = channels.length - ok - fail, rej = Object.values(stats.rej || {}).reduce((a,b) => a+b, 0);
+ const pct = channels.length ? Math.round((ok + fail) / channels.length * 100) : 0;
+ $('#meter').style.width = pct + '%';
+ $('#stTxt').innerHTML = pend ? `Testando sinais… <b>${pct}%</b>` : `Lista atualizada às <b>${hhmm(lastSync)}</b> · próxima busca às <b>${hhmm(lastSync + SYNC_EVERY)}</b>`;
+ $('#stNums').innerHTML = `<b>${fmt(ok)}</b> funcionando · <b>${fmt(pend)}</b> em teste · <b>${fmt(fail + rej)}</b> rejeitados · <b>${fmt(stats.rej?.dup || 0)}</b> duplicados removidos`;
+ step('test', pend ? 'run' : 'ok', `${fmt(ok)} no ar`);
+}
+function fillCountries(){
+ const set = [...new Set(channels.map(c => c.country))].map(c => [c, countryName(c)]).sort((a,b) => a[1].localeCompare(b[1], 'pt'));
+ $('#country').innerHTML = '<option value="">Todos os países</option>' + set.map(([c, n]) => `<option value="${esc(c)}"${S.country === c ? ' selected' : ''}>${flagOf(c === 'UK' ? 'GB' : c)} ${esc(n)}</option>`).join('');
+}
+
+/* ---------- prévia ---------- */
+function select(id, focus){
+ const ch = byId.get(id); if(!ch) return;
+ document.querySelectorAll('.card[aria-pressed=true]').forEach(e => e.setAttribute('aria-pressed','false'));
+ const el = cardEl(id); if(el){ el.setAttribute('aria-pressed','true'); if(focus) el.focus() }
+ S.sel = id;
+ $('#pvEmpty').hidden = true; $('#pvBody').hidden = false; $('#pv').classList.add('open');
+ $('#pvName').textContent = ch.name;
+ const cats = ch.cats.map(c => CATS[c][0]).join(', ');
+ $('#pvMeta').textContent = `${flagOf(ch.country === 'UK' ? 'GB' : ch.country)} ${countryName(ch.country)} · ${cats}`;
+ const s = ch.streams[ch.si];
+ const chips = [ch.network && ch.network, s.q && s.q + 'p', ch.status === 'ok' ? 'Sinal verificado' : 'Verificando sinal', ch.lat && `Resposta ${(ch.lat/1000).toFixed(1)} s`, ch.streams.length > 1 && `${ch.streams.length} sinais alternativos`, ...s.labels.map(l => l === 'Geo-blocked' ? 'Pode ter bloqueio regional' : l === 'Not 24/7' ? 'Não transmite 24 h' : l)].filter(Boolean);
+ $('#pvChips').innerHTML = chips.map(c => `<li>${esc(c)}</li>`).join('');
+ $('#altB').disabled = ch.streams.length < 2;
+ updateFav(ch);
+ play($('#pvVideo'), ch, true, $('#pvMsg'));
+ say(`Prévia: ${ch.name}, ${countryName(ch.country)}. Pressione Enter ou o botão Assistir para abrir.`);
+}
+function failPreview(){ $('#pvMsg').hidden = false; $('#pvMsg').textContent = 'Este canal não respondeu ao teste e foi removido da lista.'; detach($('#pvVideo')) }
+function updateFav(ch){ const on = favs.has(ch.id); $('#favB').setAttribute('aria-pressed', on); $('#favB').textContent = on ? '★ Favorito' : '☆ Favoritar' }
+function toggleFav(){
+ const ch = byId.get(S.sel); if(!ch) return;
+ favs.has(ch.id) ? favs.delete(ch.id) : favs.add(ch.id);
+ store.set('favs', [...favs]); updateFav(ch); renderCats();
+ const el = cardEl(ch.id); if(el){ const th = el.querySelector('.th'); const f = th.querySelector('.fav'); if(f) f.remove(); else th.insertAdjacentHTML('beforeend','<span class="fav" aria-label="favorito">★</span>') }
+ say(favs.has(ch.id) ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
+}
+
+/* ---------- player ---------- */
+let lastFocus = null;
+function watch(){
+ const ch = byId.get(S.sel); if(!ch) return;
+ detach($('#pvVideo'));
+ lastFocus = document.activeElement;
+ $('#player').hidden = false; $('#plName').textContent = ch.name;
+ play($('#plVideo'), ch, false, $('#plMsg'));
+ $('#plClose').focus();
+}
+function closePlayer(){
+ detach($('#plVideo')); $('#player').hidden = true;
+ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+ const ch = byId.get(S.sel); if(ch && ch.status !== 'fail') play($('#pvVideo'), ch, true, $('#pvMsg'));
+ lastFocus && lastFocus.focus();
+}
+function zap(d){
+ const i = view.findIndex(c => c.id === S.sel); const n = view[(i + d + view.length) % view.length]; if(!n) return;
+ S.sel = n.id; $('#plName').textContent = n.name; play($('#plVideo'), n, false, $('#plMsg'));
+ document.querySelectorAll('.card[aria-pressed=true]').forEach(e => e.setAttribute('aria-pressed','false'));
+ cardEl(n.id)?.setAttribute('aria-pressed','true');
+ say('Canal: ' + n.name);
+}
+
+/* ---------- exportação ---------- */
+function exportM3U(){
+ const ok = channels.filter(c => c.status === 'ok');
+ const body = '#EXTM3U\n' + ok.map(c => `#EXTINF:-1 tvg-id="${c.id}" tvg-logo="${c.logo}" tvg-country="${c.country}" group-title="${c.cats.map(k => CATS[k][0]).join(';')}",${c.name}\n${c.streams[c.si].url}`).join('\n') + '\n';
+ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], {type:'audio/x-mpegurl'}));
+ a.download = 'serpent-' + new Date().toISOString().slice(0,10) + '.m3u'; document.body.append(a); a.click(); a.remove();
+ setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+ say(`Playlist com ${ok.length} canais verificados baixada`);
+}
+
+/* ---------- eventos ---------- */
+$('#cats').addEventListener('click', e => { const b = e.target.closest('.cat'); if(!b) return; S.cat = b.dataset.cat; store.set('cat', S.cat); render(); b.scrollIntoView({block:'nearest', inline:'nearest'}) });
+$('#grid').addEventListener('click', e => { const b = e.target.closest('.card'); if(!b) return; if(S.sel === b.dataset.id && matchMedia('(min-width:901px)').matches) watch(); else select(b.dataset.id) });
+$('#grid').addEventListener('keydown', e => {
+ const b = e.target.closest('.card'); if(!b) return;
+ const cards = [...$('#grid').querySelectorAll('.card')], i = cards.indexOf(b);
+ const cols = Math.max(1, Math.round($('#grid').clientWidth / (b.offsetWidth + 12)));
+ const mv = {ArrowRight:1, ArrowLeft:-1, ArrowDown:cols, ArrowUp:-cols}[e.key];
+ if(mv){ e.preventDefault(); const n = cards[Math.min(cards.length - 1, Math.max(0, i + mv))]; n.focus(); n.scrollIntoView({block:'nearest'}); if(i + mv >= cards.length - cols) more() }
+ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); S.sel === b.dataset.id ? watch() : select(b.dataset.id) }
+});
+document.addEventListener('error', e => { if(e.target.tagName === 'IMG') e.target.remove() }, true);
+let qT; $('#q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value; render() }, 180) });
+$('#country').addEventListener('change', e => { S.country = e.target.value; render() });
+const tgl = (id, k) => { const b = $(id); const set = () => { b.classList.toggle('on', S[k]); b.setAttribute('aria-pressed', S[k]) }; set();
+ b.addEventListener('click', () => { S[k] = !S[k]; store.set(k, S[k]); set(); if(k === 'onlyOk') render(); else if(S.thumbs) visible.forEach(id => wantThumb(byId.get(id))) }) };
+tgl('#onlyOk', 'onlyOk'); tgl('#liveThumbs', 'thumbs');
+$('#export').addEventListener('click', exportM3U);
+$('#watch').addEventListener('click', watch);
+$('#favB').addEventListener('click', toggleFav);
+$('#altB').addEventListener('click', () => { const ch = byId.get(S.sel); if(!ch || ch.streams.length < 2) return; ch.si = (ch.si + 1) % ch.streams.length; select(ch.id) });
+$('#pvClose').addEventListener('click', () => { $('#pv').classList.remove('open'); detach($('#pvVideo')) });
+$('#plClose').addEventListener('click', closePlayer);
+$('#plPrev').addEventListener('click', () => zap(-1));
+$('#plNext').addEventListener('click', () => zap(1));
+$('#plFs').addEventListener('click', () => { const p = $('#player'); (document.fullscreenElement ? document.exitFullscreen() : p.requestFullscreen()).catch(()=>{}) });
+document.addEventListener('keydown', e => {
+ const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+ if(!$('#player').hidden){
+  if(e.key === 'Escape') closePlayer();
+  else if(e.key === 'ArrowUp'){ e.preventDefault(); zap(-1) } else if(e.key === 'ArrowDown'){ e.preventDefault(); zap(1) }
+  else if(e.key.toLowerCase() === 'm'){ const v = $('#plVideo'); v.muted = !v.muted }
+  else if(e.key === 'Tab'){ const f = [...$('#player').querySelectorAll('button,video')]; const i = f.indexOf(document.activeElement); if(e.shiftKey && i <= 0){ e.preventDefault(); f[f.length-1].focus() } else if(!e.shiftKey && i === f.length - 1){ e.preventDefault(); f[0].focus() } }
+  return;
+ }
+ if(e.key === '/' && !typing){ e.preventDefault(); $('#q').focus() }
+ else if(e.key.toLowerCase() === 'f' && !typing && S.sel) toggleFav();
+ else if(e.key === 'Escape' && typing) document.activeElement.blur();
+});
+document.addEventListener('visibilitychange', () => { if(document.hidden) save() });
+addEventListener('pagehide', save);
+
+/* ================= Ciclo de vida ================= */
+async function sync(first){
+ try{
+  const src = await fetchSources();
+  const prev = byId;
+  channels = build(src);
+  byId = new Map(channels.map(c => [c.id, c]));
+  for(const ch of channels){ const p = prev.get(ch.id); if(p?.thumb) ch.thumb = p.thumb }
+  lastSync = Date.now(); store.set('lastSync', lastSync);
+  fillCountries(); render();
+  if(first){ setTimeout(() => $('#boot').classList.add('done'), 700) }
+  $('#pulse').classList.remove('idle');
+  startChecks();
+ }catch(err){
+  step('fetch','err','sem conexão');
+  $('#stTxt').textContent = 'Não foi possível buscar as fontes. Nova tentativa em 1 minuto.';
+  setTimeout(() => sync(first), 60e3);
+ }
+}
+setInterval(() => sync(false), SYNC_EVERY);
+setInterval(recheck, RECHECK_EVERY);
+setInterval(save, 60e3);
+render();
+sync(true);
+}
+</script>
+</body>
+</html>
