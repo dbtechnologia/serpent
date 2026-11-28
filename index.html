@@ -136,6 +136,8 @@ nav.cats{border-right:1px solid var(--line);overflow-y:auto;overflow-x:hidden;pa
 .tag{position:absolute;left:6px;top:6px;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#000b;color:var(--mut);white-space:nowrap}
 .tag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--warn)}
 .card[data-st=ok] .tag{color:#d8f5dc}.card[data-st=ok] .tag::before{background:var(--ok)}
+.card[data-st=ext] .tag{color:#cfe0ff}.card[data-st=ext] .tag::before{background:#6aa8ff}
+.card[data-st=ext] .th{filter:saturate(.75)}
 .prog{position:absolute;left:0;bottom:0;height:3px;background:var(--gold)}
 .meta{display:block;padding:8px 10px 9px}
 .nm{display:block;font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -385,6 +387,7 @@ kbd{font:700 11px Manrope;border:1px solid var(--line);border-bottom-width:2px;b
    <select id="country"><option value="">Todos os países</option></select>
    <label class="sr" for="lang">Idioma</label>
    <select id="lang" title="Idioma estimado pelo país do canal"><option value="">Todos os idiomas</option></select>
+   <button class="btn" id="brFirst" aria-label="Brasil primeiro" aria-pressed="false" title="Priorizar canais e sinais brasileiros em todas as listas e nos testes"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9z"/><circle cx="12" cy="12" r="3.2"/></svg><span class="lb">Brasil primeiro</span></button>
    <button class="btn" id="onlyOk" aria-label="Somente verificados" aria-pressed="false" title="Mostrar apenas canais já testados e funcionando"><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><span class="lb">Verificados</span></button>
    <button class="btn on" id="liveThumbs" aria-label="Miniaturas ao vivo" aria-pressed="true" title="Capturar quadros ao vivo como miniatura"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg><span class="lb">Miniaturas</span></button>
    <button class="btn" id="openIdx" aria-label="Índice inteligente" title="Índice inteligente: estatísticas, rejeitados e aprendizado"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lb">Índice</span></button>
@@ -535,10 +538,13 @@ const CATS = {
  woman:['Feminino','Programação voltada ao público feminino.','M12 14a5 5 0 1 0 0-10a5 5 0 0 0 0 10M12 14v7M9 18h6'],
  relax:['Relaxamento','Paisagens, ambiente e trilhas tranquilas.','M3 15c3-3 6 3 9 0s6 3 9 0M3 19c3-3 6 3 9 0s6 3 9 0M17 4a4 4 0 1 0 3 6a5 5 0 0 1-3-6'],
  religious:['Religiosos','Programação de fé, cultos e liturgias.','M12 3c2 2.5 2 4.5 0 6-2-1.5-2-3.5 0-6M9 11h6v10H9zM6 21h12'],
+ br:['Brasil','Canais brasileiros e versões transmitidas para o Brasil, cada um com o melhor sinal encontrado.','M12 3l9 9-9 9-9-9zM12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7M8.6 11.2c2.2-.6 4.6-.4 6.8.9'],
+ brintl:['Versões brasileiras','Canais internacionais com sinal próprio para o Brasil: dublados, legendados ou com programação local.','M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18M16 16l4 4'],
+ lus:['Em português','Tudo com áudio em português, do Brasil, Portugal, Angola, Moçambique e outros.','M4 5h16v11H9l-5 4zM8 9h8M8 12h5'],
  misc:['Diversos','Canais que nem a base pública nem o classificador conseguiram enquadrar.','M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z']
 };
 const GROUPS = [
- ['Para você', ['foryou','recent','fav']], ['Tudo', ['all']],
+ ['Para você', ['foryou','recent','fav']], ['Brasil', ['br','brintl','lus']], ['Tudo', ['all']],
  ['Informação', ['news','business','weather','legislative','public']],
  ['Esporte e aventura', ['sports','outdoor','auto']],
  ['Filmes e séries', ['movies','series','classic','comedy']],
@@ -548,7 +554,9 @@ const GROUPS = [
  ['Estilo de vida', ['lifestyle','cooking','woman','relax']],
  ['Fé', ['religious']], ['Outros', ['misc']]
 ];
-const VIRTUAL = new Set(['foryou','recent','fav','all']);
+const VIRTUAL = new Set(['foryou','recent','fav','all','br','brintl','lus']);
+const BRV = new Set(['br','brintl','lus']);
+const inV = (ch, v) => v === 'br' ? ch.br : v === 'brintl' ? ch.br && ch.country !== 'BR' : v === 'lus' ? (ch.pt || ch.br) : false;
 // Classificador por palavras-chave (vários idiomas) para canais sem categoria ou com categoria pobre
 const KW = [
  ['news', /\b(news|noticias|notícias|noticia|nachrichten|journal|jornal|telediario|actualit\w*|haber|novosti|informa\w*|24\s?h(oras)?)\b/i],
@@ -573,7 +581,8 @@ const KW = [
  ['business', /\b(business|negócios|finance\w*|bloomberg|economia|money|bolsa)\b/i]
 ];
 const STRONG = new Set(['news','sports','kids','religious','music','movies']);
-const WHY = {timeout:'Sem resposta (tempo esgotado)', net:'Bloqueado pelo navegador ou fora do ar', http:'Erro do servidor (HTTP)', invalid:'Resposta não é uma transmissão', variant:'Qualidade principal quebrada', slow:'Lento demais', host:'Servidor com histórico ruim', play:'Falhou ao reproduzir', dup:'Endereço duplicado', insecure:'Endereço inseguro (http)', headers:'Exige cabeçalhos especiais', format:'Formato não suportado', closed:'Canal encerrado ou substituído', blocked:'Bloqueado por direitos (DMCA)', adult:'Conteúdo adulto'};
+const EXT = new Set(['cors','insecure']);   // limitações do navegador, não do canal
+const WHY = {timeout:'Sem resposta (tempo esgotado)', net:'Bloqueado pelo navegador ou fora do ar', http:'Erro do servidor (HTTP)', invalid:'Resposta não é uma transmissão', variant:'Qualidade principal quebrada', slow:'Lento demais', host:'Servidor com histórico ruim', play:'Falhou ao reproduzir', dup:'Endereço duplicado', insecure:'Só transmite em http (funciona em apps ou com o arquivo aberto localmente)', cors:'O canal bloqueia reprodução em sites (funciona em apps)', headers:'Exige cabeçalhos especiais', format:'Formato não suportado', closed:'Canal encerrado ou substituído', blocked:'Bloqueado por direitos (DMCA)', adult:'Conteúdo adulto'};
 const LANG2 = {por:'pt',eng:'en',spa:'es',fra:'fr',deu:'de',ita:'it',rus:'ru',ara:'ar',zho:'zh',hin:'hi',tur:'tr',ukr:'uk',pol:'pl',nld:'nl',ell:'el',ron:'ro',hun:'hu',ces:'cs',swe:'sv',fas:'fa',kor:'ko',jpn:'ja',ind:'id',vie:'vi',tha:'th',heb:'he',ben:'bn',urd:'ur',msa:'ms',tam:'ta',srp:'sr',hrv:'hr',bul:'bg',slk:'sk',slv:'sl',dan:'da',fin:'fi',nor:'no',cat:'ca',sqi:'sq',aze:'az',kaz:'kk',uzb:'uz',kat:'ka',hye:'hy',mkd:'mk',bos:'bs',lit:'lt',lav:'lv',est:'et',isl:'is',tgl:'tl',swa:'sw',amh:'am',pus:'ps',kur:'ku',sin:'si',nep:'ne',mya:'my',khm:'km',mon:'mn',tel:'te',mar:'mr',guj:'gu',pan:'pa',mal:'ml',kan:'kn',bel:'be',gle:'ga',cym:'cy',eus:'eu',glg:'gl',afr:'af',som:'so',hau:'ha',yor:'yo'};
 const ico = id => `<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${CATS[id][2]}"/></svg></span>`;
 const svgI = d => `<svg class="i" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
@@ -615,8 +624,9 @@ const IDX = {
   }catch{ this.db = null; for(const r of store.get('index', [])) this.recs.set(r.u, r) }
   const old = store.get('health', null);       // migra o cache da versão anterior
   if(old){ for(const u in old){ const h = old[u]; if(!this.recs.has(u)) this.put({u, h:hostOf(u), ok:h[0]?1:0, fail:h[0]?0:1, streak:h[0]?0:1, lastOk:h[0]?h[1]:0, lastFail:h[0]?0:h[1], lat:h[2]||0, why:h[0]?'':'net', seen:Date.now()}) } try{ localStorage.removeItem('serpent.health') }catch{} }
+  if(store.get('idxv', 0) < 3){ for(const r of this.recs.values()) if(r.lastFail > r.lastOk && (r.why === 'net' || r.why === 'insecure')){ r.lastFail = 0; r.streak = 0; this.dirty.add(r.u) } store.set('idxv', 3) }
   const since = Date.now() - 7 * D;
-  for(const r of this.recs.values()) if(Math.max(r.lastOk, r.lastFail) > since) this.hostAdd(r.h, r.lastOk >= r.lastFail);
+  for(const r of this.recs.values()) if(Math.max(r.lastOk, r.lastFail) > since) if(r.lastOk >= r.lastFail || !EXT.has(r.why)) this.hostAdd(r.h, r.lastOk >= r.lastFail);
  },
  get(u){ return this.recs.get(u) },
  put(r){ this.recs.set(r.u, r); this.dirty.add(r.u) },
@@ -650,9 +660,9 @@ function record(u, res){
  const r = IDX.get(u) || {u, h:hostOf(u), ok:0, fail:0, streak:0, lastOk:0, lastFail:0, lat:0, why:'', seen:Date.now()};
  if(res.ok){ r.ok++; r.streak = 0; r.lastOk = Date.now(); r.lat = r.lat ? Math.round(r.lat * .6 + res.lat * .4) : res.lat; r.why = '' }
  else { r.fail++; r.streak++; r.lastFail = Date.now(); r.why = res.why || 'net' }
- IDX.put(r); IDX.hostAdd(r.h, !!res.ok);
+ IDX.put(r); if(res.ok || !EXT.has(res.why)) IDX.hostAdd(r.h, !!res.ok); else { const hs = IDX.hosts.get(r.h) || {ok:0, fail:0}; hs.x = (hs.x || 0) + 1; IDX.hosts.set(r.h, hs) }
 }
-const streamScore = s => { const r = IDX.get(s.url); const pen = (s.labels.includes('Geo-blocked') ? 1.2 : 0) + (s.labels.includes('Not 24/7') ? .6 : 0); return rep(r) * 3 + hostRep(hostOf(s.url)) - pen + s.q / 2160 - (r?.lat || 3000) / 8000 };
+const streamScore = s => { const r = IDX.get(s.url); const pen = (s.labels.includes('Geo-blocked') ? 1.2 : 0) + (s.labels.includes('Not 24/7') ? .6 : 0); return rep(r) * 3 + hostRep(hostOf(s.url)) - pen + s.q / 2160 - (r?.lat || 3000) / 8000 + (S.brFirst ? (s.br ? 2.5 : s.pt ? 1 : 0) : 0) - (s.upg ? .4 : 0) };
 
 /* ======================= Perfil de uso (aprendizado) ======================= */
 let U = store.get('usage', {c:{}, hc:{}, last:null});
@@ -677,13 +687,13 @@ function pscore(ch){
  let cm = 0; for(const c of ch.cats) cm = Math.max(cm, (a.cat[c] || 0) + (a.hour[c] || 0) * .5); s += cm * 2;
  s += (a.cty[ch.country] || 0) * 1.5;
  let lm = 0; for(const l of ch.langs) lm = Math.max(lm, a.lang[l] || 0); s += lm;
- if(ch.country === LOC.cc) s += .9; if(LOC.lang && ch.langs.includes(LOC.lang)) s += .5;
+ if(LOC.cc === 'BR' ? ch.br : ch.country === LOC.cc) s += .9; if(LOC.lang && ch.langs.includes(LOC.lang)) s += .5;
  return s;
 }
 
 /* ======================= Estado ======================= */
 let channels = [], byId = new Map(), stats = {rej:{}}, lastSync = 0;
-const S = {cat: store.get('cat', 'foryou'), q:'', country:'', lang: store.get('lang', ''), sort: store.get('sort', 'rel'), sub:'', onlyOk: store.get('onlyOk', false), thumbs: store.get('thumbs', true), sel:null};
+const S = {brFirst: store.get('brFirst', LOC.cc === 'BR' || LOC.lang === 'por'), cat: store.get('cat', LOC.cc === 'BR' ? 'br' : 'foryou'), q:'', country:'', lang: store.get('lang', ''), sort: store.get('sort', 'rel'), sub:'', onlyOk: store.get('onlyOk', false), thumbs: store.get('thumbs', true), sel:null};
 let collapsed = new Set(store.get('collapsed', []));
 let view = [], shown = 0;
 const visible = new Set();
@@ -699,15 +709,17 @@ async function fetchSources(){
  const names = ['channels','streams','logos','blocklist','countries'];
  let done = 0;
  try{
+  const fe = getJSON('feeds').catch(() => []);     // sinais regionais (versões brasileiras); opcional
   const [ch, st, lg, bl, co] = await Promise.all(names.map(n => getJSON(n).then(d => { step('fetch', 'run', `${++done}/${names.length}`); return d })));
+  const feeds = await fe;
   step('fetch', 'ok', fmt(st.length) + ' sinais');
-  return {ch, st, lg, bl, co};
+  return {ch, st, lg, bl, co, fe: feeds};
  }catch(e){
   step('fetch', 'run', 'usando lista reserva');
   const txt = await (await fetch(M3U_FALLBACK + '?t=' + Date.now(), {cache:'no-store'})).text();
   const st = parseM3U(txt);
   step('fetch', 'ok', fmt(st.length) + ' sinais (reserva)');
-  return {ch:[], st, lg:[], bl:[], co:[]};
+  return {ch:[], st, lg:[], bl:[], co:[], fe:[]};
  }
 }
 function parseM3U(txt){
@@ -733,6 +745,9 @@ function classify(name, network){
 function build(src){
  step('clean', 'run', '');
  const rej = {dup:0, closed:0, blocked:0, adult:0, insecure:0, headers:0, format:0};
+ const feedOf = new Map(), mainFeed = new Map();
+ for(const f of src.fe || []){ feedOf.set(f.channel + '@' + f.id, f); if(f.is_main) mainFeed.set(f.channel, f) }
+ let brHttp = 0, brUpg = 0;
  const meta = new Map(src.ch.map(c => [c.id, c]));
  const blocked = new Set(src.bl.map(b => b.channel));
  const langsOf = new Map(src.co.map(c => [c.code, c.languages || []]));
@@ -747,7 +762,15 @@ function build(src){
   const key = normUrl(url);
   if(seen.has(key)){ rej.dup++; continue } seen.add(key);
   if(s.user_agent || s.referrer){ rej.headers++; continue }
-  if(HTTPS && !/^https:/i.test(url)){ rej.insecure++; continue }
+  const fd = s.channel ? (s.feed ? feedOf.get(s.channel + '@' + s.feed) : mainFeed.get(s.channel)) : null;
+  const cm = s.channel && meta.get(s.channel);
+  const sBR = cm?.country === 'BR' || !!fd?.broadcast_area?.includes('c/BR') || (!cm && /\.br$|brasil|brazil/i.test((s.tvg || '') + ' ' + (s.title || '')));
+  const sPT = !!fd?.languages?.includes('por') || (!fd && (langsOf.get(cm?.country) || []).includes('por'));
+  let surl = url, upg = false;
+  if(HTTPS && !/^https:/i.test(url)){
+   if(!(sBR || sPT)){ rej.insecure++; continue }
+   surl = 'https:' + url.slice(url.indexOf(':') + 1); upg = true; brHttp++;   // tenta a versão segura do mesmo endereço
+  }
   if(/\.mpd(\?|$)/i.test(url) || !/^https?:/i.test(url)){ rej.format++; continue }
   let id = s.channel || (s.tvg && meta.has(s.tvg) ? s.tvg : null);
   if(!id){ const n = normName(s.title); const hit = nameIdx.get(n); if(hit){ id = hit; merged++ } else id = 'x:' + n }
@@ -766,14 +789,15 @@ function build(src){
    else for(const g of guess) if(STRONG.has(g) && !cats.includes(g) && cats.length < 3){ cats.push(g); auto.push(g) }
    if(auto.length) autoCat++;
    const country = m ? m.country : 'INT';
-   ch = {id, name, alt: m ? (m.alt_names || []).join(' ') : '', network: m?.network || '', country,
+   ch = {id, name, alt: m ? (m.alt_names || []).join(' ') : '', network: m?.network || '', country, br: false, pt: false, feedLangs: new Set(),
     langs: langsOf.get(country) || [], cats: cats.length ? cats : ['misc'], auto,
     logo: logos.get(id)?.url || (/^https:/.test(s.logo || '') ? s.logo : ''), streams: [], si: 0, status: 'pending', lat: 0};
    map.set(id, ch);
   }else if(ch.streams.length >= 6){ rej.dup++; continue }
-  ch.streams.push({url, q: parseInt(s.quality) || 0, labels: s.labels || []});
-  active.add(url);
-  const r = IDX.get(url); if(r && r.seen !== now){ r.seen = now; IDX.dirty.add(url) }
+  ch.streams.push({url: surl, orig: upg ? url : '', q: parseInt(s.quality) || 0, labels: s.labels || [], br: sBR, pt: sPT, upg, feed: fd?.name || ''});
+  if(sBR) ch.br = true; if(sPT) ch.pt = true; if(fd) for(const l of fd.languages || []) ch.feedLangs.add(l);
+  active.add(surl);
+  const r = IDX.get(surl); if(r && r.seen !== now){ r.seen = now; IDX.dirty.add(url) }
  }
  IDX.prune(active);
  step('clean', 'ok', fmt(Object.values(rej).reduce((a, b) => a + b, 0)) + ' rejeitados');
@@ -781,24 +805,27 @@ function build(src){
  const list = [];
  for(const ch of map.values()){
   if(hidden.has(ch.id)) continue;
+  if(ch.feedLangs.size) ch.langs = [...new Set([...ch.feedLangs, ...(ch.br || ch.pt ? [] : ch.langs)])];
+  delete ch.feedLangs;
   ch.search = normName(ch.name + ' ' + ch.alt + ' ' + ch.network) + ' ' + ch.name.toLowerCase();
   applyCache(ch, now);
   list.push(ch);
  }
- stats = {rej, raw: src.st.length, merged, autoCat};
+ stats = {rej, raw: src.st.length, merged, autoCat, brHttp};
  step('org', 'ok', `${Object.keys(CATS).length - VIRTUAL.size} categorias · ${fmt(autoCat)} auto`);
  return list;
 }
 // Aplica o que o índice já sabe: canais aprovados aparecem na hora, reprovados somem sem novo teste
 function applyCache(ch, now){
  ch.streams.sort((a, b) => streamScore(b) - streamScore(a));
- let undecided = false;
+ let undecided = false, extIdx = -1;
  for(let i = 0; i < ch.streams.length; i++){
   const s = ch.streams[i], v = verdict(IDX.get(s.url), now);
   if(v === 'ok'){ ch.si = i; ch.status = 'ok'; ch.lat = IDX.get(s.url).lat || 0; return }
+  if(v === 'fail' && extIdx < 0 && (ch.br || ch.pt) && EXT.has(IDX.get(s.url).why)) extIdx = i;
   if(v === null){ const h = hostOf(s.url); if(!deadHost(h) || sampleDue(h)) undecided = true; else s.skip = 'host' }
  }
- ch.si = 0; ch.status = undecided ? 'pending' : 'fail';
+ ch.si = Math.max(0, extIdx); ch.status = undecided ? 'pending' : extIdx > -1 ? 'ext' : 'fail';
 }
 
 /* ======================= 3. Teste de sinais ======================= */
@@ -817,10 +844,16 @@ async function readHead(url, ms){
  }catch(e){ return {why: e.name === 'AbortError' ? 'timeout' : 'net'} }finally{ clearTimeout(t) }
 }
 const probeLog = [];
-async function probe(url, ms){
+async function probe(url, ms, ext){
  const t0 = performance.now(); probeLog.push(Date.now());
  const a = await readHead(url, ms);
- if(!a.txt) return {ok:0, why:a.why};
+ if(!a.txt){
+  if(a.why === 'net'){       // servidor responde, mas não deixa sites lerem (CORS): não é servidor ruim
+   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+   try{ await fetch(url, {mode:'no-cors', signal:c.signal, cache:'no-store', credentials:'omit'}); return {ok:0, why:'cors'} }catch{}finally{ clearTimeout(t); c.abort() }
+  }
+  return {ok:0, why:a.why};
+ }
  if(!a.txt.trimStart().startsWith('#EXTM3U')) return {ok:0, why:'invalid'};
  if(a.txt.includes('#EXT-X-STREAM-INF')){
   const v = a.txt.split(/\r?\n/).find(l => l && !l.startsWith('#'));
@@ -840,7 +873,9 @@ function needHost(ch, now){
  for(const s of ch.streams){ if(s.skip) continue; const v = verdict(IDX.get(s.url), now); if(v === 'ok') return null; if(v === null) return hostOf(s.url) }
  return null;
 }
-const eligible = (c, now) => { if(c.status !== 'pending' || c.busy) return false; const h = needHost(c, now); return !h || (hostActive.get(h) || 0) < HOST_MAX };
+// servidores que já provaram estar no ar (inclusive os que só bloqueiam sites) aceitam mais testes simultâneos
+const hostLimit = h => { const s = IDX.hosts.get(h); return s && (s.ok + (s.x || 0)) >= 6 && s.fail * 3 <= s.ok + (s.x || 0) ? 12 : HOST_MAX };
+const eligible = (c, now) => { if(c.status !== 'pending' || c.busy) return false; const h = needHost(c, now); return !h || (hostActive.get(h) || 0) < hostLimit(h) };
 function nextJob(){
  const now = Date.now();
  for(let k = prio.length - 1; k >= 0 && k >= prio.length - 80; k--){ const c = prio[k]; if(c.status !== 'pending' || c.busy){ prio.splice(k, 1); continue } if(eligible(c, now)){ prio.splice(k, 1); return c } }
@@ -858,7 +893,7 @@ async function checkChannel(ch){
    const h = hostOf(s.url);
    if(deadHost(h)){ if(!sampleDue(h)){ s.skip = 'host'; continue } hostSample[h] = Date.now(); store.set('hostSample', hostSample) }
    hostActive.set(h, (hostActive.get(h) || 0) + 1);
-   let res; try{ res = await probe(s.url, ch.t2 ? T2 : T1) }finally{ hostActive.set(h, hostActive.get(h) - 1) }
+   let res; try{ res = await probe(s.url, ch.t2 ? T2 : (ch.br && S.brFirst ? 7000 : T1)); if(!res.ok && s.upg && res.why !== 'timeout') res.why = 'insecure' }finally{ hostActive.set(h, hostActive.get(h) - 1) }
    record(s.url, res); tuneConc(res); tested = true;
    v = res.ok ? 'ok' : 'fail';
    if(!res.ok && res.why !== 'timeout') onlyTimeouts = false;
@@ -866,6 +901,8 @@ async function checkChannel(ch){
   if(v === 'ok'){ ch.si = i; ch.lat = IDX.get(s.url)?.lat || 0; ch.status = 'ok'; return }
  }
  if(!ch.t2 && tested && onlyTimeouts){ ch.status = 'retry'; retry.push(ch); return }
+ const xi = ch.br || ch.pt ? ch.streams.findIndex(s => EXT.has(IDX.get(s.url)?.why)) : -1;
+ if(xi > -1){ ch.si = xi; ch.status = 'ext'; return }
  ch.status = 'fail';
 }
 // Concorrência adaptativa: acelera quando a rede responde bem, recua quando há muitos tempos esgotados
@@ -888,7 +925,7 @@ function pump(){
 }
 function startChecks(){
  const pend = channels.filter(c => c.status === 'pending');
- const sc = new Map(pend.map(c => [c, pscore(c) + (c.logo ? .3 : 0) + Math.max(...c.streams.map(s => rep(IDX.get(s.url)) + hostRep(hostOf(s.url))))]));
+ const sc = new Map(pend.map(c => [c, pscore(c) + (S.brFirst && c.br ? 6 : 0) + (c.logo ? .3 : 0) + Math.max(...c.streams.map(s => rep(IDX.get(s.url)) + hostRep(hostOf(s.url))))]));
  queue = pend.sort((a, b) => sc.get(b) - sc.get(a)); qi = 0;
  prio.push(...channels.filter(c => visible.has(c.id) && c.status === 'pending'));
  $('#pulse').classList.remove('idle');
@@ -997,11 +1034,11 @@ class Tuner{
 
 /* ======================= Interface ======================= */
 const cardEl = id => document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
-const tagTxt = ch => ch.status === 'ok' ? (ch.lat && ch.lat < 1500 ? 'Ao vivo · rápido' : 'Ao vivo') : ch.status === 'retry' ? '2ª chance' : 'Testando';
+const tagTxt = ch => ch.status === 'ext' ? 'Só em apps' : ch.status === 'ok' ? (ch.lat && ch.lat < 1500 ? 'Ao vivo · rápido' : 'Ao vivo') : ch.status === 'retry' ? '2ª chance' : 'Testando';
 const pool = () => channels.filter(ch => ch.status !== 'fail' && (!S.onlyOk || ch.status === 'ok') && (!S.country || ch.country === S.country) && (!S.lang || ch.langs.includes(S.lang)));
 function counts(p){
  const c = {}, ok = {}; for(const id in CATS){ c[id] = 0; ok[id] = 0 }
- for(const ch of p){ const g = ch.status === 'ok'; c.all++; if(g) ok.all++; if(favs.has(ch.id)){ c.fav++; if(g) ok.fav++ } if(U.c[ch.id]){ c.recent++; if(g) ok.recent++ } for(const k of ch.cats){ c[k]++; if(g) ok[k]++ } }
+ for(const ch of p){ const g = ch.status === 'ok'; c.all++; if(g) ok.all++; if(favs.has(ch.id)){ c.fav++; if(g) ok.fav++ } if(U.c[ch.id]){ c.recent++; if(g) ok.recent++ } for(const k of ch.cats){ c[k]++; if(g) ok[k]++ } for(const v of BRV) if(inV(ch, v)){ c[v]++; if(g) ok[v]++ } }
  c.foryou = Math.min(80, c.all); ok.foryou = Math.min(80, ok.all);
  return {c, ok};
 }
@@ -1018,13 +1055,20 @@ function renderCats(){
 function renderHead(){
  const id = S.cat in CATS ? S.cat : 'all'; const [t, d] = CATS[id];
  const learnt = Object.keys(U.c).length;
- const extra = id === 'foryou' ? (learnt ? ` Baseado em ${learnt} ${learnt === 1 ? 'canal assistido' : 'canais assistidos'} e no horário atual.` : ' Ainda sem histórico: começando pelo seu país e idioma.') : '';
- $('#chead').innerHTML = `${ico(id)}<div class="tx"><h1 id="catTitle">${t}</h1><p>${d}${extra} <b>${fmt(view.length)}</b> ${view.length === 1 ? 'canal' : 'canais'}${S.q ? ` para “${esc(S.q)}”` : ''}.</p></div>
+ const brHint = BRV.has(id) ? (() => { const n = channels.filter(c => inV(c, id) && c.status === 'ext').length; return n ? ` ${fmt(n)} marcados como “Só em apps”: o próprio canal impede a reprodução em sites, mas eles tocam no VLC e em Smart TVs pela playlist M3U.` : '' })() : '';
+ const extra = (id === 'foryou' ? (learnt ? ` Baseado em ${learnt} ${learnt === 1 ? 'canal assistido' : 'canais assistidos'} e no horário atual.` : ' Ainda sem histórico: começando pelo seu país e idioma.') : '') + brHint;
+ $('#chead').innerHTML = `${ico(id)}<div class="tx"><h1 id="catTitle">${t}</h1><p>${d}${extra} <b id="vcount">${fmt(view.length)}</b> ${view.length === 1 ? 'canal' : 'canais'}${S.q ? ` para “${esc(S.q)}”` : ''}.</p></div>
   <div class="tools"><label class="sr" for="sort">Ordenar</label><select id="sort">${[['rel','Para você'],['name','Nome'],['fast','Mais rápidos'],['q','Qualidade']].map(([v, l]) => `<option value="${v}"${S.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
   <span class="seg" role="group" aria-label="Modo de exibição">${[['grid','Grade','M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],['compact','Compacta','M3 3h5v5H3zM10 3h4v5h-4zM16 3h5v5h-5zM3 10h5v5H3zM10 10h4v5h-4zM16 10h5v5h-5zM3 17h5v4H3zM10 17h4v4h-4zM16 17h5v4h-5z'],['list','Lista','M3 5h5v4H3zM10 7h11M3 15h5v4H3zM10 17h11']].map(([v, l, d]) => `<button data-view="${v}" aria-pressed="${Lay.view === v}" title="${l}" aria-label="Exibir em ${l.toLowerCase()}">${svgI(d)}</button>`).join('')}</span>
   <button class="mini" id="headToggle" aria-expanded="${Lay.head !== 'min'}" aria-label="${Lay.head === 'min' ? 'Expandir' : 'Recolher'} cabeçalho da categoria" title="${Lay.head === 'min' ? 'Expandir' : 'Recolher'} cabeçalho"><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button></div>`;
 }
 function renderSub(base){
+ if(BRV.has(S.cat)){
+  const n = {}; for(const ch of base) for(const k of ch.cats) n[k] = (n[k] || 0) + 1;
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1]);
+  $('#ccty').innerHTML = top.length < 2 ? '' : `<button data-sub="" aria-pressed="${!S.sub}">Todas</button>` + top.map(([k, c]) => `<button data-sub="c:${k}" aria-pressed="${S.sub === 'c:' + k}">${esc(CATS[k][0])} · ${c}</button>`).join('');
+  return;
+ }
  if(VIRTUAL.has(S.cat) && S.cat !== 'all' || S.country){ $('#ccty').innerHTML = ''; return }
  const n = {}; for(const ch of base) n[ch.country] = (n[ch.country] || 0) + 1;
  const top = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 14);
@@ -1036,11 +1080,14 @@ function filter(){
  let base = pool().filter(ch => !ql || ch.search.includes(q) || ch.search.includes(ql) || countryName(ch.country).toLowerCase().includes(ql));
  if(S.cat === 'fav') base = base.filter(ch => favs.has(ch.id));
  else if(S.cat === 'recent') base = base.filter(ch => U.c[ch.id]);
+ else if(BRV.has(S.cat)) base = base.filter(ch => inV(ch, S.cat));
  else if(!VIRTUAL.has(S.cat)) base = base.filter(ch => ch.cats.includes(S.cat));
  renderSub(base);
- if(S.sub && !S.country) base = base.filter(ch => ch.country === S.sub);
+ if(S.sub.startsWith('c:')){ const k = S.sub.slice(2); base = base.filter(ch => ch.cats.includes(k)) }
+ else if(S.sub && !S.country) base = base.filter(ch => ch.country === S.sub);
  const ps = new Map(base.map(c => [c, pscore(c)]));
- const okf = (a, b) => (a.status === 'ok' ? 0 : 1) - (b.status === 'ok' ? 0 : 1);
+ const rk = c => (c.status === 'ok' ? 0 : c.status === 'ext' ? 2 : 4) + (S.brFirst && !c.br ? 1 : 0);   // Brasil primeiro: BR ok, outros ok, BR em teste, outros em teste
+ const okf = (a, b) => rk(a) - rk(b);
  const name = (a, b) => a.name.localeCompare(b.name, 'pt');
  if(S.cat === 'recent') base.sort((a, b) => U.c[b.id].l - U.c[a.id].l);
  else if(S.cat === 'foryou'){ base.sort((a, b) => okf(a, b) || ps.get(b) - ps.get(a)); base = base.slice(0, 80) }
@@ -1055,7 +1102,7 @@ function card(ch){
  const q = ch.streams[ch.si]?.q, u = U.c[ch.id];
  return `<li><button class="card" data-id="${esc(ch.id)}" data-st="${ch.status}" aria-pressed="${S.sel === ch.id}" aria-label="${esc(ch.name)}, ${esc(countryName(ch.country))}">
   <span class="th${ch.thumb ? ' live' : ''}"${ch.thumb ? ` style="background-image:url('${ch.thumb}')"` : ''}>${ch.logo ? `<img src="${esc(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<span class="ini">${ini}</span><span class="tag">${tagTxt(ch)}</span>${favs.has(ch.id) ? '<span class="fav" aria-label="favorito">★</span>' : ''}${u && u.t > 60 ? `<span class="prog" style="width:${Math.min(100, 15 + Math.log1p(u.t / 60) * 20)}%" title="Você já assistiu ${dur(u.t)}"></span>` : ''}</span>
-  <span class="meta"><span class="nm">${esc(ch.name)}</span><span class="sub">${flagOf(ch.country)} ${esc(countryName(ch.country))}${q ? ' · ' + q + 'p' : ''}</span></span></button></li>`;
+  <span class="meta"><span class="nm">${esc(ch.name)}</span><span class="sub">${ch.br && ch.country !== 'BR' ? flagOf('BR') + ' Versão brasileira' : flagOf(ch.country) + ' ' + esc(countryName(ch.country))}${q ? ' · ' + q + 'p' : ''}</span></span></button></li>`;
 }
 function render(keepScroll){
  filter(); renderCats(); renderHead();
@@ -1088,6 +1135,7 @@ function tick(){
  const pct = channels.length ? Math.round((ok + fail) / channels.length * 100) : 0;
  const now = Date.now(); while(probeLog.length && now - probeLog[0] > 60e3) probeLog.shift();
  $('#meter').style.width = pct + '%';
+ const vc = $('#vcount'); if(vc) vc.textContent = fmt(view.filter(c => c.status !== 'fail').length);
  $('#stTxt').innerHTML = pend ? `Testando sinais… <b>${pct}%</b> · ${fmt(probeLog.length)} testes/min` : `Atualizado às <b>${hhmm(lastSync)}</b> · próxima busca às <b>${hhmm(lastSync + SYNC_EVERY)}</b>`;
  $('#stNums').innerHTML = `<b>${fmt(ok)}</b> funcionando · <b>${fmt(pend)}</b> em teste · <b>${fmt(fail + rej)}</b> rejeitados · <b>${fmt(stats.rej.dup || 0)}</b> duplicados`;
  step('test', pend ? 'run' : 'ok', `${fmt(ok)} no ar`);
@@ -1118,7 +1166,9 @@ function select(id, focus){
  $('#pvName').textContent = ch.name;
  $('#pvMeta').textContent = `${flagOf(ch.country)} ${countryName(ch.country)} · ${ch.cats.map(c => CATS[c][0]).join(', ')}`;
  renderChips(ch); updateFav(ch);
- pvTuner.tune(ch);
+ $('#watch').lastChild.textContent = ch.status === 'ext' ? 'Copiar link para VLC / TV' : 'Assistir';
+ if(ch.status === 'ext'){ pvTuner.halt(); const w = IDX.get(ch.streams[ch.si].url)?.why; $('#pvMsg').hidden = false; $('#pvMsg').textContent = (w === 'insecure' ? 'Este canal só transmite em http, que navegadores bloqueiam em sites seguros.' : 'Este canal bloqueia a reprodução dentro de sites.') + ' Ele funciona no VLC, em Smart TVs e em apps de IPTV: copie o link ou baixe a playlist M3U.' }
+ else pvTuner.tune(ch);
  clearTimeout(pvTimer); pvTimer = setTimeout(() => { if(S.sel === id) touch(ch, 'p') }, 4000);   // só conta prévia que durou
  say(`Prévia: ${ch.name}, ${countryName(ch.country)}. Pressione Enter ou Assistir para abrir.`);
 }
@@ -1131,6 +1181,9 @@ function renderChips(ch){
   r && r.ok > 1 && [`Aprovado ${r.ok}× · ${Math.round(rep(r) * 100)}% confiável`, 'good'],
   r?.lat && [`Resposta ${(r.lat / 1000).toFixed(1).replace('.', ',')} s`],
   ch.streams.length > 1 && [`Sinal ${ch.si + 1} de ${ch.streams.length}`],
+  s.br ? ['Sinal brasileiro', 'good'] : s.pt ? ['Em português', 'good'] : ch.br && ['Sinal brasileiro indisponível agora', 'warn'],
+  s.feed && ['Versão: ' + s.feed],
+  s.upg && ['Endereço convertido para https'],
   ch.auto.length && [`Categoria sugerida: ${ch.auto.map(c => CATS[c][0]).join(', ')}`],
   u && u.t > 30 && [`Você assistiu ${dur(u.t)}`],
   ...s.labels.map(l => [l === 'Geo-blocked' ? 'Pode ter bloqueio regional' : l === 'Not 24/7' ? 'Não transmite 24 h' : l, 'warn'])
@@ -1191,10 +1244,17 @@ function setPlayerCh(ch){
 }
 function watch(){
  const ch = byId.get(S.sel); if(!ch) return;
+ if(ch.status === 'ext'){ copyLink(ch); return }
  pvTuner.halt();
  P.lastFocus = document.activeElement; P.prev = null;
  pl.hidden = false; plv.muted = store.get('muted', false); syncVol(false); setPlayerCh(ch); wake();
  $('#plClose').focus();
+}
+function linkOf(ch){ const s = ch.streams[ch.si]; return IDX.get(s.url)?.why === 'insecure' && s.orig ? s.orig : s.url }
+function copyLink(ch){
+ const u = linkOf(ch);
+ const done = ok => { const b = $('#watch'); b.lastChild.textContent = ok ? 'Link copiado' : 'Selecione o link abaixo'; say(ok ? 'Link copiado. Cole no VLC em Mídia, Abrir fluxo de rede.' : u); setTimeout(() => { if(S.sel === ch.id) b.lastChild.textContent = 'Copiar link para VLC / TV' }, 2500) };
+ (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => done(true), () => { $('#pvChips').insertAdjacentHTML('beforeend', `<li style="user-select:all;word-break:break-all">${esc(u)}</li>`); done(false) });
 }
 function closePlayer(){
  plTuner.halt(); pl.hidden = true; $('#zap').hidden = true; $('#pstats').hidden = true;
@@ -1205,7 +1265,7 @@ function closePlayer(){
  P.lastFocus && P.lastFocus.focus && P.lastFocus.focus();
 }
 function zapTo(ch){ if(!ch || ch.id === S.sel) return; P.prev = S.sel; setPlayerCh(ch) }
-function zap(d){ const i = view.findIndex(c => c.id === S.sel); zapTo(view[(i + d + view.length) % view.length]) }
+function zap(d){ let i = view.findIndex(c => c.id === S.sel); for(let k = 0; k < view.length; k++){ i = (i + d + view.length) % view.length; if(view[i].status !== 'ext'){ zapTo(view[i]); return } } }
 function wake(){ pl.classList.remove('idle'); clearTimeout(P.idleT); P.idleT = setTimeout(() => { if(!$('#zap').matches(':hover') && $('#zap').hidden) pl.classList.add('idle') }, 3200) }
 function renderZap(){
  const q = normName($('#zapQ').value), ql = $('#zapQ').value.toLowerCase();
@@ -1254,6 +1314,9 @@ function openIdx(){
  $('#idxBody').innerHTML = `
   <div class="kpis">
    <div class="kpi"><b>${fmt(ok)}</b><span>canais aprovados</span></div>
+   <div class="kpi"><b>${fmt(channels.filter(c => c.br && c.status === 'ok').length)}</b><span>do Brasil no ar (de ${fmt(channels.filter(c => c.br).length)})</span></div>
+   <div class="kpi"><b>${fmt(channels.filter(c => c.br && c.country !== 'BR' && c.status !== 'fail').length)}</b><span>versões brasileiras de canais internacionais</span></div>
+   <div class="kpi"><b>${fmt(channels.filter(c => c.br && c.status === 'ext').length)}</b><span>do Brasil só em apps (VLC, TV)</span></div>
    <div class="kpi"><b>${fmt(fromIdx)}</b><span>reconhecidos pelo índice ao iniciar</span></div>
    <div class="kpi"><b>${fmt(IDX.recs.size)}</b><span>endereços catalogados</span></div>
    <div class="kpi"><b>${fmt((stats.rej.dup || 0) + (stats.merged || 0))}</b><span>duplicados removidos ou mesclados</span></div>
@@ -1275,6 +1338,7 @@ function openIdx(){
   </div>
   <div class="macts">
    <button class="btn" data-a="retest">Retestar tudo agora</button>
+   <button class="btn" data-a="m3ubr">Baixar playlist do Brasil (M3U)</button>
    <button class="btn" data-a="export">Baixar índice (JSON)</button>
    <button class="btn" data-a="unhide"${hidden.size ? '' : ' disabled'}>Restaurar ocultos</button>
    <button class="btn danger" data-a="forget">Apagar aprendizado de uso</button>
@@ -1284,6 +1348,7 @@ function openIdx(){
 }
 async function idxAction(a, btn){
  if(btn.classList.contains('danger') && !btn.classList.contains('arm')){ btn.classList.add('arm'); btn.dataset.t = btn.textContent; btn.textContent = 'Clique de novo para confirmar'; setTimeout(() => { btn.classList.remove('arm'); btn.textContent = btn.dataset.t }, 3500); return }
+ if(a === 'm3ubr') exportM3U(true);
  if(a === 'retest'){ for(const c of channels){ c.status = 'pending'; c.t2 = false; for(const s of c.streams){ const r = IDX.get(s.url); if(r){ r.lastOk = 0; r.lastFail = 0 } delete s.skip } } hostSample = {}; store.set('hostSample', {}); $('#idx').hidden = true; render(); startChecks() }
  if(a === 'export'){ const data = {gerado: new Date().toISOString(), aprovados: channels.filter(c => c.status === 'ok').map(c => ({id: c.id, nome: c.name, pais: c.country, categorias: c.cats, url: c.streams[c.si].url, latencia: c.lat})), sinais: [...IDX.recs.values()], servidores: Object.fromEntries(IDX.hosts)}; download(JSON.stringify(data, null, 1), 'serpent-indice.json', 'application/json') }
  if(a === 'unhide'){ hidden.clear(); store.set('hidden', []); $('#idx').hidden = true; sync(false) }
@@ -1294,11 +1359,11 @@ function download(body, name, type){
  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], {type}));
  a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-function exportM3U(){
- const ok = channels.filter(c => c.status === 'ok').sort((a, b) => pscore(b) - pscore(a));
+function exportM3U(onlyBR){
+ const ok = channels.filter(c => (c.status === 'ok' || c.status === 'ext') && (!onlyBR || c.br || c.pt)).sort((a, b) => (b.br ? 1 : 0) - (a.br ? 1 : 0) || pscore(b) - pscore(a));
  const q = s => String(s).replace(/"/g, "'");
- download('#EXTM3U\n' + ok.map(c => `#EXTINF:-1 tvg-id="${q(c.id)}" tvg-logo="${q(c.logo)}" tvg-country="${c.country}" group-title="${c.cats.map(k => CATS[k][0]).join(';')}",${c.name}\n${c.streams[c.si].url}`).join('\n') + '\n', 'serpent-' + new Date().toISOString().slice(0, 10) + '.m3u', 'audio/x-mpegurl');
- say(`Playlist com ${ok.length} canais verificados baixada`);
+ download('#EXTM3U\n' + ok.map(c => `#EXTINF:-1 tvg-id="${q(c.id)}" tvg-logo="${q(c.logo)}" tvg-country="${c.country}" group-title="${(c.br ? 'Brasil · ' : c.pt ? 'Português · ' : '') + c.cats.map(k => CATS[k][0]).join(';')}",${c.name}\n${linkOf(c)}`).join('\n') + '\n', 'serpent-' + (onlyBR ? 'brasil-' : '') + new Date().toISOString().slice(0, 10) + '.m3u', 'audio/x-mpegurl');
+ say(`Playlist com ${ok.length} canais baixada`);
 }
 function resumeToast(){
  const ch = U.last && byId.get(U.last);
@@ -1339,8 +1404,10 @@ $('#country').addEventListener('change', e => { S.country = e.target.value; S.su
 $('#lang').addEventListener('change', e => { S.lang = e.target.value; store.set('lang', S.lang); render() });
 const tgl = (id, k) => { const b = $(id); const set = () => { b.classList.toggle('on', S[k]); b.setAttribute('aria-pressed', S[k]) }; set();
  b.addEventListener('click', () => { S[k] = !S[k]; store.set(k, S[k]); set(); if(k === 'onlyOk') render(); else if(S.thumbs) visible.forEach(id => wantThumb(byId.get(id))) }) };
-tgl('#onlyOk', 'onlyOk'); tgl('#liveThumbs', 'thumbs');
-$('#export').addEventListener('click', exportM3U);
+tgl('#onlyOk', 'onlyOk');
+{ const b = $('#brFirst'); const set = () => { b.classList.toggle('on', S.brFirst); b.setAttribute('aria-pressed', S.brFirst) }; set();
+  b.addEventListener('click', () => { S.brFirst = !S.brFirst; store.set('brFirst', S.brFirst); set(); for(const c of channels) if(c.status !== 'ok') c.streams.sort((x, y) => streamScore(y) - streamScore(x)); render(); startChecks(); say(S.brFirst ? 'Brasil primeiro ativado' : 'Brasil primeiro desativado') }) } tgl('#liveThumbs', 'thumbs');
+$('#export').addEventListener('click', () => exportM3U(false));
 $('#openIdx').addEventListener('click', openIdx);
 $('#idxClose').addEventListener('click', () => { $('#idx').hidden = true });
 $('#idx').addEventListener('click', e => { if(e.target.id === 'idx') $('#idx').hidden = true; const b = e.target.closest('[data-a]'); if(b) idxAction(b.dataset.a, b) });
