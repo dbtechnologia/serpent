@@ -1,0 +1,21 @@
+{
+  "gerado": "2026-12-27T18:48:42.340Z",
+  "fontes": {
+    "iptv-org API": {
+      "streams": 18686,
+      "ok": true
+    },
+    "Free-TV/IPTV": {
+      "itens": 2202,
+      "novos": 1126,
+      "duplicados": 905,
+      "ok": true
+    }
+  },
+  "catalogo": {
+    "canais": 10615,
+    "sinais": 19671,
+    "bytes": 7185414,
+    "segundos": 1
+  }
+}
