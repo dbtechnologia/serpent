@@ -213,6 +213,8 @@ kbd{font:700 11px Manrope;border:1px solid var(--line);border-bottom-width:2px;b
 .pinfo img{height:38px;max-width:80px;object-fit:contain}
 .pinfo h2{font-size:24px}
 .pinfo small{display:block;color:var(--mut);font:13px Manrope}
+.lite *{backdrop-filter:none!important;box-shadow:none!important}
+.lite .card{transition:none}
 .pb{height:44px;min-width:44px;border-radius:999px;border:1px solid #ffffff22;background:#0008;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;font-weight:700;font-size:13px;color:#fff;backdrop-filter:blur(6px)}
 .pb:hover:not(:disabled){border-color:var(--gold)}
 .pb.on{color:var(--gold);border-color:var(--gold)}
@@ -496,9 +498,13 @@ const API = 'https://iptv-org.github.io/api/';
 const M3U_FALLBACK = 'https://iptv-org.github.io/iptv/index.m3u';
 const H = 3600e3, D = 24 * H;
 const SYNC_EVERY = 6 * H, RECHECK_EVERY = 20 * 60e3;
+// Aparelho modesto ou rede fraca: menos trabalho em paralelo, sem miniaturas ao vivo, buffers menores
+const LITE = (() => { const f = (() => { try{ return localStorage.getItem('serpent.lite') }catch{ return null } })(); if(f === '"on"') return true; if(f === '"off"') return false;
+ const c = navigator.connection || {}; return (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency || 4) <= 2 || !!c.saveData || /^(slow-)?2g|3g$/.test(c.effectiveType || '') })();
+if(LITE) document.documentElement.classList.add('lite');
 const T1 = 4500, T2 = 10000;             // 1ª passada rápida, 2ª chance com mais paciência
-const CMIN = 10, CMAX = 40, HOST_MAX = 4, THUMB_CONC = 2, PAGE = 96;
-let CONC = 18;
+const CMIN = LITE ? 4 : 10, CMAX = LITE ? 12 : 40, HOST_MAX = 4, THUMB_CONC = LITE ? 1 : 2, PAGE = LITE ? 48 : 96;
+let CONC = LITE ? 8 : 18;
 const HTTPS = location.protocol === 'https:';
 const ADULT = /\b(xxx|porn|adult|sex|erotic|18\+|playboy|hustler|brazzers)\b/i;
 
@@ -662,7 +668,7 @@ function record(u, res){
  else { r.fail++; r.streak++; r.lastFail = Date.now(); r.why = res.why || 'net' }
  IDX.put(r); if(res.ok || !EXT.has(res.why)) IDX.hostAdd(r.h, !!res.ok); else { const hs = IDX.hosts.get(r.h) || {ok:0, fail:0}; hs.x = (hs.x || 0) + 1; IDX.hosts.set(r.h, hs) }
 }
-const streamScore = s => { const r = IDX.get(s.url); const pen = (s.labels.includes('Geo-blocked') ? 1.2 : 0) + (s.labels.includes('Not 24/7') ? .6 : 0); return rep(r) * 3 + hostRep(hostOf(s.url)) - pen + s.q / 2160 - (r?.lat || 3000) / 8000 + (S.brFirst ? (s.br ? 2.5 : s.pt ? 1 : 0) : 0) - (s.upg ? .4 : 0) };
+const streamScore = s => { const r = IDX.get(s.url); const pen = (s.labels.includes('Geo-blocked') ? 1.2 : 0) + (s.labels.includes('Not 24/7') ? .6 : 0); return rep(r) * 3 + hostRep(hostOf(s.url)) - pen + s.q / 2160 - (r?.lat || 3000) / 8000 + (S.brFirst ? (s.br ? 2.5 : s.pt ? 1 : 0) : 0) - (s.upg ? .4 : 0) + fmtBonus(s.url) };
 
 /* ======================= Perfil de uso (aprendizado) ======================= */
 let U = store.get('usage', {c:{}, hc:{}, last:null});
@@ -693,7 +699,7 @@ function pscore(ch){
 
 /* ======================= Estado ======================= */
 let channels = [], byId = new Map(), stats = {rej:{}}, lastSync = 0;
-const S = {brFirst: store.get('brFirst', LOC.cc === 'BR' || LOC.lang === 'por'), cat: store.get('cat', LOC.cc === 'BR' ? 'br' : 'foryou'), q:'', country:'', lang: store.get('lang', ''), sort: store.get('sort', 'rel'), sub:'', onlyOk: store.get('onlyOk', false), thumbs: store.get('thumbs', true), sel:null};
+const S = {brFirst: store.get('brFirst', LOC.cc === 'BR' || LOC.lang === 'por'), cat: store.get('cat', LOC.cc === 'BR' ? 'br' : 'foryou'), q:'', country:'', lang: store.get('lang', ''), sort: store.get('sort', 'rel'), sub:'', onlyOk: store.get('onlyOk', false), thumbs: store.get('thumbs', !LITE), quality: store.get('quality', LITE ? 'auto' : 'max'), sel:null};
 let collapsed = new Set(store.get('collapsed', []));
 let view = [], shown = 0;
 const visible = new Set();
@@ -706,6 +712,10 @@ async function getJSON(name){
 }
 async function fetchSources(){
  step('fetch', 'run', '');
+ try{      // catálogo compacto publicado junto com o site (regerado toda semana)
+  const r = await fetch('catalog.json', {cache:'no-cache'});
+  if(r.ok){ const c = await r.json(); if(c.formato === 2 && Date.now() - Date.parse(c.gerado) < 45 * D){ step('fetch', 'ok', fmt(c.st.length) + ' sinais · catálogo de ' + new Date(c.gerado).toLocaleDateString('pt-BR')); return c } }
+ }catch{}
  const names = ['channels','streams','logos','blocklist','countries'];
  let done = 0;
  try{
@@ -771,7 +781,7 @@ function build(src){
    if(!(sBR || sPT)){ rej.insecure++; continue }
    surl = 'https:' + url.slice(url.indexOf(':') + 1); upg = true; brHttp++;   // tenta a versão segura do mesmo endereço
   }
-  if(/\.mpd(\?|$)/i.test(url) || !/^https?:/i.test(url)){ rej.format++; continue }
+  if(!/^https?:/i.test(url) || /(youtube\.com|youtu\.be|twitch\.tv)\//i.test(url)){ rej.format++; continue }
   let id = s.channel || (s.tvg && meta.has(s.tvg) ? s.tvg : null);
   if(!id){ const n = normName(s.title); const hit = nameIdx.get(n); if(hit){ id = hit; merged++ } else id = 'x:' + n }
   const m = meta.get(id);
@@ -783,12 +793,12 @@ function build(src){
   let ch = map.get(id);
   if(!ch){
    const name = m ? m.name : (s.title || '').replace(/\s*\[[^\]]*\]|\s*\(\d{3,4}p\)/g, '').trim() || 'Sem nome';
-   let cats = (m ? m.categories : s.cats || []).filter(c => CATS[c] && !VIRTUAL.has(c));
+   let cats = (m ? m.categories || [] : s.cats || []).filter(c => CATS[c] && !VIRTUAL.has(c));
    const guess = classify(name, m?.network), auto = [];
    if(!cats.length && guess.length){ cats = guess; auto.push(...guess) }
    else for(const g of guess) if(STRONG.has(g) && !cats.includes(g) && cats.length < 3){ cats.push(g); auto.push(g) }
    if(auto.length) autoCat++;
-   const country = m ? m.country : 'INT';
+   const country = m ? m.country : (/^[A-Z]{2}$/.test(s.country || '') ? s.country : 'INT');
    ch = {id, name, alt: m ? (m.alt_names || []).join(' ') : '', network: m?.network || '', country, br: false, pt: false, feedLangs: new Set(),
     langs: langsOf.get(country) || [], cats: cats.length ? cats : ['misc'], auto,
     logo: logos.get(id)?.url || (/^https:/.test(s.logo || '') ? s.logo : ''), streams: [], si: 0, status: 'pending', lat: 0};
@@ -829,6 +839,9 @@ function applyCache(ch, now){
 }
 
 /* ======================= 3. Teste de sinais ======================= */
+const DIRECT = /\.(caff?|aiff?|m4a|mov|mp4|m4v|webm|mkv|flac|wav|mp3|ogg|opus|ts)(\?|$)/i, isDash = u => /\.mpd(\?|$)/i.test(u);
+// Preferência de formato: sem perdas primeiro (CAF, AIFF), depois M4A e MOV, depois o resto
+const fmtBonus = u => /\.caff?(\?|$)/i.test(u) ? .8 : /\.aiff?(\?|$)/i.test(u) ? .7 : /\.m4a(\?|$)/i.test(u) ? .5 : /\.mov(\?|$)/i.test(u) ? .4 : /\.(flac|wav)(\?|$)/i.test(u) ? .45 : 0;
 async function readHead(url, ms){
  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
  try{
@@ -854,6 +867,8 @@ async function probe(url, ms, ext){
   }
   return {ok:0, why:a.why};
  }
+ if(isDash(url)) return a.txt.includes('<MPD') ? {ok:1, lat: Math.round(performance.now() - t0)} : {ok:0, why:'invalid'};
+ if(DIRECT.test(url) && !a.txt.trimStart().startsWith('#EXTM3U')) return {ok:1, lat: Math.round(performance.now() - t0)};
  if(!a.txt.trimStart().startsWith('#EXTM3U')) return {ok:0, why:'invalid'};
  if(a.txt.includes('#EXT-X-STREAM-INF')){
   const v = a.txt.split(/\r?\n/).find(l => l && !l.startsWith('#'));
@@ -980,10 +995,27 @@ function grab(ch){
 function paintThumb(ch){ const el = cardEl(ch.id); if(!el) return; const th = el.querySelector('.th'); th.style.backgroundImage = `url("${ch.thumb}")`; th.classList.add('live') }
 
 /* ======================= Reprodução: sintonizador com autorrecuperação ======================= */
+// Nota de áudio: sem perdas > multicanal > comum
+const audioRank = t => { const c = (t.audioCodec || t.attrs?.CODECS || '').toLowerCase(); return (/alac|flac/.test(c) ? 50 : /ec-3|eac3/.test(c) ? 30 : /ac-3/.test(c) ? 25 : /opus/.test(c) ? 20 : 10) + (parseInt(t.channels || t.attrs?.CHANNELS) || 2) };
+let dashLoad = null;
+const loadDash = () => dashLoad ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js'; s.onload = res; s.onerror = rej; document.head.append(s) });
 function attachSrc(video, url, o = {}){
+ const fatal = () => o.onFatal && o.onFatal();
+ if(DIRECT.test(url) && !/\.ts(\?|$)/i.test(url)){ video.src = url; video.onerror = fatal; return null }   // CAF, AIFF, M4A, MOV, MP4…: decodificação nativa, sem conversão
+ if(isDash(url)){
+  const ctl = {destroy(){ this.p && this.p.reset() }, levels: [], p: null};
+  loadDash().then(() => { const p = dashjs.MediaPlayer().create(); ctl.p = p;
+   p.updateSettings({streaming: {abr: {initialBitrate: {video: S.quality === 'max' && !o.muted ? 1e9 : -1}, autoSwitchBitrate: {video: true}}}});
+   p.on('error', fatal); p.initialize(video, url, true) }).catch(fatal);
+  return ctl;
+ }
  if(window.Hls && Hls.isSupported()){
+  const max = S.quality === 'max' && !o.muted && !o.thumb, eco = S.quality === 'eco' || LITE && S.quality !== 'max';
   const h = new Hls(o.thumb ? {startLevel:0, maxBufferLength:4, maxMaxBufferLength:6, capLevelToPlayerSize:true}
-   : {maxBufferLength: o.muted ? 10 : 30, capLevelToPlayerSize: !!o.muted, enableWorker:true, liveSyncDurationCount:3});
+   : {maxBufferLength: o.muted ? 8 : eco ? 15 : 30, maxMaxBufferLength: eco ? 30 : 120, capLevelToPlayerSize: !!o.muted || eco, enableWorker: !LITE, liveSyncDurationCount:3,
+      startLevel: max ? -1 : undefined, abrEwmaDefaultEstimate: max ? 20e6 : 1e6, abrBandWidthUpFactor: max ? .9 : .7, backBufferLength: LITE ? 10 : 30});
+  if(max) h.on(Hls.Events.MANIFEST_PARSED, () => { const top = h.levels.length - 1; if(top > 0) h.startLevel = top });   // começa no topo; o ABR só desce se a rede não aguentar
+  h.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => { const t = h.audioTracks || []; if(t.length > 1){ let b = 0; t.forEach((x, i) => { if(audioRank(x) > audioRank(t[b])) b = i }); if(b !== h.audioTrack) h.audioTrack = b } });
   h.on(Hls.Events.ERROR, (e, d) => {
    if(!d.fatal) return;
    if(d.type === Hls.ErrorTypes.MEDIA_ERROR && !h._rec){ h._rec = 1; h.recoverMediaError(); return }
@@ -992,8 +1024,8 @@ function attachSrc(video, url, o = {}){
   h.loadSource(url); h.attachMedia(video);
   return h;
  }
- if(video.canPlayType('application/vnd.apple.mpegurl')){ video.src = url; video.onerror = () => o.onFatal && o.onFatal(); return null }
- o.onFatal && o.onFatal(); return null;
+ if(video.canPlayType('application/vnd.apple.mpegurl')){ video.src = url; video.onerror = fatal; return null }
+ fatal(); return null;
 }
 class Tuner{
  constructor(video, msg, o){
@@ -1010,7 +1042,7 @@ class Tuner{
   this.v.muted = this.o.muted ? true : this.v.muted;
   this.t0 = performance.now();
   this.hls = attachSrc(this.v, s.url, {muted:this.o.muted, onFatal: () => this.fail()});
-  if(this.hls){
+  if(this.hls && this.hls.on){
    this.hls.on(Hls.Events.MANIFEST_PARSED, () => this.o.onLevels && this.o.onLevels(this.hls));
    this.hls.on(Hls.Events.LEVEL_SWITCHED, () => this.o.onLevels && this.o.onLevels(this.hls));
   }
@@ -1337,6 +1369,8 @@ function openIdx(){
    <div><h3>Servidores pulados</h3><table>${dead.slice(0, 8).map(([h, s]) => `<tr><td>${esc(h)}</td><td>${s.fail} falhas</td></tr>`).join('') || '<tr><td>Nenhum ainda</td><td></td></tr>'}</table></div>
   </div>
   <div class="macts">
+   <label class="sr" for="qualSel">Qualidade</label><select id="qualSel">${[['max','Qualidade: máxima'],['auto','Qualidade: automática'],['eco','Qualidade: economia']].map(([v, l]) => `<option value="${v}"${S.quality === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+   <label class="sr" for="liteSel">Modo leve</label><select id="liteSel">${[['auto','Modo leve: automático' + (LITE ? ' (ativo)' : '')],['on','Modo leve: ligado'],['off','Modo leve: desligado']].map(([v, l]) => `<option value="${v}"${store.get('lite', 'auto') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
    <button class="btn" data-a="retest">Retestar tudo agora</button>
    <button class="btn" data-a="m3ubr">Baixar playlist do Brasil (M3U)</button>
    <button class="btn" data-a="export">Baixar índice (JSON)</button>
@@ -1409,6 +1443,7 @@ tgl('#onlyOk', 'onlyOk');
   b.addEventListener('click', () => { S.brFirst = !S.brFirst; store.set('brFirst', S.brFirst); set(); for(const c of channels) if(c.status !== 'ok') c.streams.sort((x, y) => streamScore(y) - streamScore(x)); render(); startChecks(); say(S.brFirst ? 'Brasil primeiro ativado' : 'Brasil primeiro desativado') }) } tgl('#liveThumbs', 'thumbs');
 $('#export').addEventListener('click', () => exportM3U(false));
 $('#openIdx').addEventListener('click', openIdx);
+$('#idx').addEventListener('change', e => { if(e.target.id === 'qualSel'){ S.quality = e.target.value; store.set('quality', S.quality); say('Qualidade: ' + e.target.selectedOptions[0].textContent) } if(e.target.id === 'liteSel'){ store.set('lite', e.target.value); say('Recarregue a página para aplicar o modo leve') } });
 $('#idxClose').addEventListener('click', () => { $('#idx').hidden = true });
 $('#idx').addEventListener('click', e => { if(e.target.id === 'idx') $('#idx').hidden = true; const b = e.target.closest('[data-a]'); if(b) idxAction(b.dataset.a, b) });
 $('#watch').addEventListener('click', watch);
@@ -1528,6 +1563,7 @@ async function sync(first){
   if(first){ setTimeout(() => { $('#boot').classList.add('done'); resumeToast() }, 700) }
   startChecks();
  }catch(err){
+  console.error('serpent', err);
   step('fetch', 'err', 'sem conexão');
   $('#stTxt').textContent = 'Não foi possível buscar as fontes. Nova tentativa em 1 minuto.';
   setTimeout(() => sync(first), 60e3);

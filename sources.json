@@ -1,0 +1,22 @@
+{
+  "politica": "Só entram listas públicas de canais oferecidos de graça pelos próprios donos (TV aberta, canais públicos, FAST oficiais como Pluto TV). Listas com canais pagos retransmitidos sem autorização são recusadas.",
+  "base": {
+    "nome": "iptv-org API",
+    "url": "https://iptv-org.github.io/api/",
+    "arquivos": ["channels", "streams", "logos", "blocklist", "countries", "feeds"],
+    "site": "https://github.com/iptv-org/iptv"
+  },
+  "listas": [
+    {
+      "id": "free-tv",
+      "nome": "Free-TV/IPTV",
+      "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
+      "site": "https://github.com/Free-TV/IPTV",
+      "motivo": "Curadoria que aceita apenas canais gratuitos e abertos; usa os mesmos ids do iptv-org.",
+      "ativa": true
+    }
+  ],
+  "recusadas": [
+    { "url": "https://i.mjh.nz/", "motivo": "Serviço desativado (404) desde 2025." }
+  ]
+}

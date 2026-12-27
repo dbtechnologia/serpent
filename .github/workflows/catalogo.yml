@@ -1,0 +1,22 @@
+name: Atualizar catálogo
+on:
+  schedule:
+    - cron: '17 6 * * 1'   # toda segunda, 03:17 em Brasília
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  catalogo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/build-catalog.mjs --probe
+      - name: Publicar se mudou
+        run: |
+          git config user.name "serpent-bot"
+          git config user.email "serpent-bot@users.noreply.github.com"
+          git add catalog.json report.json
+          git diff --cached --quiet || git commit -m "Catálogo atualizado $(date -u +%F)"
+          git push
