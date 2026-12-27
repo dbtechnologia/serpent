@@ -868,7 +868,7 @@ async function probe(url, ms, ext){
   return {ok:0, why:a.why};
  }
  if(isDash(url)) return a.txt.includes('<MPD') ? {ok:1, lat: Math.round(performance.now() - t0)} : {ok:0, why:'invalid'};
- if(DIRECT.test(url) && !a.txt.trimStart().startsWith('#EXTM3U')) return {ok:1, lat: Math.round(performance.now() - t0)};
+ if(DIRECT.test(url) && !/\.ts(\?|$)/i.test(url) && !a.txt.trimStart().startsWith('#EXTM3U')) return {ok:1, lat: Math.round(performance.now() - t0)};
  if(!a.txt.trimStart().startsWith('#EXTM3U')) return {ok:0, why:'invalid'};
  if(a.txt.includes('#EXT-X-STREAM-INF')){
   const v = a.txt.split(/\r?\n/).find(l => l && !l.startsWith('#'));
@@ -998,15 +998,18 @@ function paintThumb(ch){ const el = cardEl(ch.id); if(!el) return; const th = el
 // Nota de áudio: sem perdas > multicanal > comum
 const audioRank = t => { const c = (t.audioCodec || t.attrs?.CODECS || '').toLowerCase(); return (/alac|flac/.test(c) ? 50 : /ec-3|eac3/.test(c) ? 30 : /ac-3/.test(c) ? 25 : /opus/.test(c) ? 20 : 10) + (parseInt(t.channels || t.attrs?.CHANNELS) || 2) };
 let dashLoad = null;
-const loadDash = () => dashLoad ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js'; s.onload = res; s.onerror = rej; document.head.append(s) });
+const loadDash = () => dashLoad ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js'; s.onload = res; s.onerror = e => { dashLoad = null; s.remove(); rej(e) }; document.head.append(s) });
 function attachSrc(video, url, o = {}){
  const fatal = () => o.onFatal && o.onFatal();
+ video.onerror = null;
  if(DIRECT.test(url) && !/\.ts(\?|$)/i.test(url)){ video.src = url; video.onerror = fatal; return null }   // CAF, AIFF, M4A, MOV, MP4…: decodificação nativa, sem conversão
  if(isDash(url)){
-  const ctl = {destroy(){ this.p && this.p.reset() }, levels: [], p: null};
-  loadDash().then(() => { const p = dashjs.MediaPlayer().create(); ctl.p = p;
-   p.updateSettings({streaming: {abr: {initialBitrate: {video: S.quality === 'max' && !o.muted ? 1e9 : -1}, autoSwitchBitrate: {video: true}}}});
-   p.on('error', fatal); p.initialize(video, url, true) }).catch(fatal);
+  const ctl = {dead: false, deferPlay: true, destroy(){ this.dead = true; this.p && this.p.reset() }, levels: [], p: null};
+  const eco = S.quality === 'eco' || LITE && S.quality !== 'max';
+  loadDash().then(() => { if(ctl.dead) return; const p = dashjs.MediaPlayer().create(); ctl.p = p;
+   p.updateSettings({streaming: {abr: {initialBitrate: {video: S.quality === 'max' && !o.muted ? 1e9 : eco ? 800 : -1}, maxBitrate: {video: eco || o.muted ? 2500 : -1}, limitBitrateByPortal: eco || !!o.muted, autoSwitchBitrate: {video: true}}}});
+   p.on('error', fatal); p.initialize(video, url, false);
+   video.play().catch(() => { if(!o.muted){ video.muted = true; video.play().catch(() => {}); o.onAutoMute && o.onAutoMute() } }) }).catch(() => { if(!ctl.dead) fatal() });
   return ctl;
  }
  if(window.Hls && Hls.isSupported()){
@@ -1041,12 +1044,12 @@ class Tuner{
   this.say(this.rec ? 'Sinal instável — reconectando…' : 'Sintonizando…');
   this.v.muted = this.o.muted ? true : this.v.muted;
   this.t0 = performance.now();
-  this.hls = attachSrc(this.v, s.url, {muted:this.o.muted, onFatal: () => this.fail()});
+  this.hls = attachSrc(this.v, s.url, {muted:this.o.muted, onFatal: () => this.fail(), onAutoMute: this.o.onAutoMute});
   if(this.hls && this.hls.on){
    this.hls.on(Hls.Events.MANIFEST_PARSED, () => this.o.onLevels && this.o.onLevels(this.hls));
    this.hls.on(Hls.Events.LEVEL_SWITCHED, () => this.o.onLevels && this.o.onLevels(this.hls));
   }
-  this.v.play().catch(() => { if(this.o.muted) return; this.v.muted = true; this.v.play().catch(() => this.say('Toque no vídeo para iniciar')); this.o.onAutoMute && this.o.onAutoMute() });
+  if(!this.hls?.deferPlay) this.v.play().catch(() => { if(this.o.muted) return; this.v.muted = true; this.v.play().catch(() => this.say('Toque no vídeo para iniciar')); this.o.onAutoMute && this.o.onAutoMute() });
   this.watch();
  }
  watch(){ clearTimeout(this.wd); this.wd = setTimeout(() => { if(this.ch && this.v.readyState < 3 && !this.v.paused) this.stall() }, 11000) }
@@ -1060,7 +1063,7 @@ class Tuner{
   const el = cardEl(ch.id); if(el) el.parentElement.remove();
   scheduleUI(); this.o.onDead && this.o.onDead(ch);
  }
- stop(){ clearTimeout(this.wd); if(this.hls){ try{ this.hls.destroy() }catch{} this.hls = null } this.v.removeAttribute('src'); this.v.load() }
+ stop(){ clearTimeout(this.wd); this.v.onerror = null; if(this.hls){ try{ this.hls.destroy() }catch{} this.hls = null } this.v.removeAttribute('src'); this.v.load() }
  halt(){ this.stop(); this.ch = null }
 }
 

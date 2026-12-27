@@ -24,7 +24,7 @@ function parseM3U(txt, src){
   for(const l of txt.split(/\r?\n/)){
     if(l.startsWith('#EXTINF')){
       const a = k => (l.match(new RegExp(k + '="([^"]*)"')) || [])[1] || '';
-      cur = {tvg: a('tvg-id').split('@')[0], title: l.slice(l.lastIndexOf(',') + 1).replace(/\s*[ⓈⓉⒼⓎ]+\s*/g, ' ').trim(), logo: a('tvg-logo'), country: a('tvg-country').split(';')[0].toUpperCase(), src};
+      cur = {tvg: a('tvg-id').split('@')[0], title: l.replace(/^#EXTINF:[^\s,]*(\s+[\w-]+="[^"]*")*\s*,/, '').replace(/\s*[ⓈⓉⒼⓎ]+\s*/g, ' ').trim(), logo: a('tvg-logo'), country: a('tvg-country').split(';')[0].toUpperCase(), src};
       cur.geo = /Ⓖ|geo-blocked/i.test(l);
     }else if(cur && l && !l.startsWith('#')){ cur.url = l.trim(); out.push(cur); cur = null }
   }
